@@ -2,6 +2,7 @@ package conveyer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -144,9 +145,10 @@ func (p *pipeline) Run(ctx context.Context) error {
 	var runErr error
 	select {
 	case <-ctx.Done():
-		runErr = ctx.Err()
 	case err := <-errs:
-		runErr = err
+		if !errors.Is(err, ctx.Err()) {
+			runErr = err
+		}
 	}
 
 	close(p.done)

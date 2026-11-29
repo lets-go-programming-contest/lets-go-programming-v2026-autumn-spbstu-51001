@@ -19,7 +19,7 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 				return nil
 			}
 			if strings.Contains(data, "no decorator") {
-				return fmt.Errorf("can’t be decorated: %s", data)
+				return fmt.Errorf("can't be decorated: %s", data)
 			}
 			if !strings.HasPrefix(data, prefix) {
 				data = prefix + data
