@@ -3,10 +3,17 @@ package conveyer
 import (
 	"context"
 	"errors"
-	"fmt"
 	"sync"
 	"sync/atomic"
 )
+
+var (
+	errAlreadyStarted  = errors.New("conveyer can only run once")
+	errChannelMissing  = errors.New("chan not found")
+	errConveyerStopped = errors.New("conveyer stopped")
+)
+
+var _ conveyer = (*pipeline)(nil)
 
 type conveyer interface {
 	RegisterDecorator(
@@ -54,7 +61,10 @@ func New(size int) *pipeline {
 	return &pipeline{
 		size:     size,
 		channels: make(map[string]chan string),
+		stages:   nil,
 		done:     make(chan struct{}),
+		mu:       sync.RWMutex{},
+		started:  atomic.Bool{},
 	}
 }
 
@@ -62,12 +72,15 @@ func (p *pipeline) getChannel(name string) chan string {
 	if ch, ok := p.channels[name]; ok {
 		return ch
 	}
-	p.channels[name] = make(chan string, p.size)
-	return p.channels[name]
+
+	channel := make(chan string, p.size)
+	p.channels[name] = channel
+
+	return channel
 }
 
 func (p *pipeline) RegisterDecorator(
-	fn func(
+	handler func(
 		ctx context.Context,
 		input chan string,
 		output chan string,
@@ -75,16 +88,16 @@ func (p *pipeline) RegisterDecorator(
 	input string,
 	output string,
 ) {
-	in := p.getChannel(input)
-	out := p.getChannel(output)
+	inputChannel := p.getChannel(input)
+	outputChannel := p.getChannel(output)
 	stage := func(ctx context.Context) error {
-		return fn(ctx, in, out)
+		return handler(ctx, inputChannel, outputChannel)
 	}
 	p.stages = append(p.stages, stage)
 }
 
 func (p *pipeline) RegisterMultiplexer(
-	fn func(
+	handler func(
 		ctx context.Context,
 		input []chan string,
 		output chan string,
@@ -96,15 +109,16 @@ func (p *pipeline) RegisterMultiplexer(
 	for i, name := range input {
 		inputs[i] = p.getChannel(name)
 	}
-	out := p.getChannel(output)
+
+	outputChannel := p.getChannel(output)
 	stage := func(ctx context.Context) error {
-		return fn(ctx, inputs, out)
+		return handler(ctx, inputs, outputChannel)
 	}
 	p.stages = append(p.stages, stage)
 }
 
 func (p *pipeline) RegisterSeparator(
-	fn func(
+	handler func(
 		ctx context.Context,
 		input chan string,
 		output []chan string,
@@ -112,40 +126,50 @@ func (p *pipeline) RegisterSeparator(
 	input string,
 	output []string,
 ) {
-	in := p.getChannel(input)
+	inputChannel := p.getChannel(input)
+
 	outputs := make([]chan string, len(output))
 	for i, name := range output {
 		outputs[i] = p.getChannel(name)
 	}
+
 	stage := func(ctx context.Context) error {
-		return fn(ctx, in, outputs)
+		return handler(ctx, inputChannel, outputs)
 	}
 	p.stages = append(p.stages, stage)
 }
 
 func (p *pipeline) Run(ctx context.Context) error {
 	if !p.started.CompareAndSwap(false, true) {
-		return fmt.Errorf("conveyer can only run once")
+		return errAlreadyStarted
 	}
 
 	workerCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	errs := make(chan error, len(p.stages))
-	var wg sync.WaitGroup
+
+	var workers sync.WaitGroup
+
 	for _, stage := range p.stages {
-		wg.Add(1)
-		go func(stage func(context.Context) error) {
-			defer wg.Done()
+		workers.Add(1)
+
+		runStage := func() {
+			defer workers.Done()
+
 			if err := stage(workerCtx); err != nil {
 				errs <- err
 			}
-		}(stage)
+		}
+		go runStage()
 	}
+
 	var runErr error
+
 	select {
 	case <-ctx.Done():
 	case err := <-errs:
+		// A handler can report the parent's cancellation before this select handles it.
 		if !errors.Is(err, ctx.Err()) {
 			runErr = err
 		}
@@ -153,26 +177,30 @@ func (p *pipeline) Run(ctx context.Context) error {
 
 	close(p.done)
 	cancel()
-	wg.Wait()
+	workers.Wait()
 
 	p.mu.Lock()
+
 	for _, ch := range p.channels {
 		close(ch)
 	}
+
 	p.mu.Unlock()
 
 	return runErr
 }
 
 func (p *pipeline) Recv(output string) (string, error) {
-	ch, exists := p.channels[output]
+	channel, exists := p.channels[output]
 	if !exists {
-		return "", fmt.Errorf("chan not found")
+		return "", errChannelMissing
 	}
-	data, ok := <-ch
+
+	data, ok := <-channel
 	if !ok {
 		return "undefined", nil
 	}
+
 	return data, nil
 }
 
@@ -180,20 +208,21 @@ func (p *pipeline) Send(input string, data string) error {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 
-	ch, exists := p.channels[input]
+	channel, exists := p.channels[input]
 	if !exists {
-		return fmt.Errorf("chan not found")
+		return errChannelMissing
 	}
+
 	select {
 	case <-p.done:
-		return fmt.Errorf("conveyer stopped")
+		return errConveyerStopped
 	default:
 	}
 
 	select {
-	case ch <- data:
+	case channel <- data:
 		return nil
 	case <-p.done:
-		return fmt.Errorf("conveyer stopped")
+		return errConveyerStopped
 	}
 }
