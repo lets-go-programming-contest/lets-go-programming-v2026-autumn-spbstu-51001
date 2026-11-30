@@ -9,5 +9,5 @@ import (
 func main() {
 	configPath := flag.String("config", "", "")
 	flag.Parse()
-	parser.SortValutes(*configPath)
+	parser.Parser(*configPath)
 }
