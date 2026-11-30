@@ -6,34 +6,33 @@ import (
 	"strings"
 )
 
-
 type Config struct {
 	InputFile  string `yaml:"input-file"`
 	OutputFile string `yaml:"output-file"`
 }
 
-type Value float64;
+type Value float64
 
 type Valute struct {
 	NumCode   int    `xml:"NumCode"`
 	CharCode  string `xml:"CharCode"`
 	Nominal   string `xml:"Nominal"`
 	Name      string `xml:"Name"`
-	Value     Value `xml:"Value"`
+	Value     Value  `xml:"Value"`
 	VunitRate string `xml:"VunitRate"`
 }
 
 func (v *Value) UnmarshalText(text []byte) error {
-    s := strings.ReplaceAll(strings.TrimSpace(string(text)), ",", ".")
+	s := strings.ReplaceAll(strings.TrimSpace(string(text)), ",", ".")
 
-    res, err := strconv.ParseFloat(s, 64)
-    if err != nil {
-        return fmt.Errorf("parse value %q: %w", text, err)
-    }
+	res, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return fmt.Errorf("parse value %q: %w", text, err)
+	}
 
-    *v = Value(res)
+	*v = Value(res)
 
-    return nil
+	return nil
 }
 
 type ValCurs struct {

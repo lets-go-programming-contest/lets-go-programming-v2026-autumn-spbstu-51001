@@ -18,7 +18,6 @@ const (
 	jsonFilePermission  os.FileMode = 0o600
 )
 
-
 func getFilenames(yamlPath string) (string, string) {
 	data, err := os.ReadFile(yamlPath)
 	if err != nil {
@@ -54,7 +53,6 @@ func parseXML(inputFilename string) ValCurs {
 
 	return fileData
 }
-
 
 func Parser(yamlString string) {
 	inputPath, outputPath := getFilenames(yamlString)
