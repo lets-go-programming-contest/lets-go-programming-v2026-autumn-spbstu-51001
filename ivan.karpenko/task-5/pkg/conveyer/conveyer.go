@@ -60,7 +60,7 @@ func (c *Conveyer) ensureChannels(names []string) []chan string {
 }
 
 func (c *Conveyer) RegisterDecorator(
-	fn func(ctx context.Context, input chan string, output chan string) error,
+	handler func(ctx context.Context, input chan string, output chan string) error,
 	input string,
 	output string,
 ) {
@@ -68,12 +68,12 @@ func (c *Conveyer) RegisterDecorator(
 	out := c.ensureChannel(output)
 
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, in, out)
+		return handler(ctx, in, out)
 	})
 }
 
 func (c *Conveyer) RegisterMultiplexer(
-	fn func(ctx context.Context, inputs []chan string, output chan string) error,
+	handler func(ctx context.Context, inputs []chan string, output chan string) error,
 	inputs []string,
 	output string,
 ) {
@@ -81,12 +81,12 @@ func (c *Conveyer) RegisterMultiplexer(
 	out := c.ensureChannel(output)
 
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, in, out)
+		return handler(ctx, in, out)
 	})
 }
 
 func (c *Conveyer) RegisterSeparator(
-	fn func(ctx context.Context, input chan string, outputs []chan string) error,
+	handler func(ctx context.Context, input chan string, outputs []chan string) error,
 	input string,
 	outputs []string,
 ) {
@@ -94,7 +94,7 @@ func (c *Conveyer) RegisterSeparator(
 	out := c.ensureChannels(outputs)
 
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, in, out)
+		return handler(ctx, in, out)
 	})
 }
 
