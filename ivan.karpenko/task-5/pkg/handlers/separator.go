@@ -5,15 +5,19 @@ import (
 	"errors"
 )
 
+var errSeparatorNoOutputs = errors.New("separator has no output channels")
+
 func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string) error {
 	outputCount := len(outputs)
 	if outputCount == 0 {
-		return errors.New("separator requires at least one output channel")
+		return errSeparatorNoOutputs
 	}
 
 	index := 0
+
 	for {
 		var data string
+
 		select {
 		case <-ctx.Done():
 			return nil
@@ -21,6 +25,7 @@ func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string
 			if !ok {
 				return nil
 			}
+
 			data = value
 		}
 

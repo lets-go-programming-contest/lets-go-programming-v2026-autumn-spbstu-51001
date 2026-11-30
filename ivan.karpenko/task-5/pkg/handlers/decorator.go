@@ -6,11 +6,14 @@ import (
 	"strings"
 )
 
+var errCannotDecorate = errors.New("can't be decorated")
+
 func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan string) error {
 	const prefix = "decorated: "
 
 	for {
 		var data string
+
 		select {
 		case <-ctx.Done():
 			return nil
@@ -18,12 +21,14 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 			if !ok {
 				return nil
 			}
+
 			data = value
 		}
 
 		if strings.Contains(data, "no decorator") {
-			return errors.New("can't be decorated")
+			return errCannotDecorate
 		}
+
 		if !strings.HasPrefix(data, prefix) {
 			data = prefix + data
 		}

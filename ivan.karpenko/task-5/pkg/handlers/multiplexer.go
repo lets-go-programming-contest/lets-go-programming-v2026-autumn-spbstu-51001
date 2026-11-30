@@ -8,6 +8,7 @@ import (
 
 func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan string) error {
 	var workers sync.WaitGroup
+
 	workers.Add(len(inputs))
 
 	for _, input := range inputs {
@@ -16,6 +17,7 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 
 			for {
 				var data string
+
 				select {
 				case <-ctx.Done():
 					return
@@ -23,6 +25,7 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 					if !ok {
 						return
 					}
+
 					data = value
 				}
 
@@ -40,5 +43,6 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 	}
 
 	workers.Wait()
+
 	return nil
 }
