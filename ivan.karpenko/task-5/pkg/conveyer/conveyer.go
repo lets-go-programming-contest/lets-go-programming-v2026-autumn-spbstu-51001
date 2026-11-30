@@ -2,21 +2,31 @@ package conveyer
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"sync"
 )
 
 const undefined = "undefined"
+
+var errConveyerStopped = errors.New("conveyer stopped")
 
 type Conveyer struct {
 	bufferSize int
 	channels   map[string]chan string
 	handlers   []func(context.Context) error
+
+	mu          sync.Mutex
+	started     bool
+	stopping    chan struct{}
+	activeSends sync.WaitGroup
 }
 
 func New(size int) *Conveyer {
 	return &Conveyer{
 		bufferSize: size,
 		channels:   make(map[string]chan string),
+		stopping:   make(chan struct{}),
 	}
 }
 
@@ -69,8 +79,69 @@ func (c *Conveyer) Send(input string, data string) error {
 		return fmt.Errorf("chan not found: %q", input)
 	}
 
-	ch <- data
-	return nil
+	c.mu.Lock()
+	select {
+	case <-c.stopping:
+		c.mu.Unlock()
+		return errConveyerStopped
+	default:
+		c.activeSends.Add(1)
+	}
+	c.mu.Unlock()
+
+	defer c.activeSends.Done()
+
+	select {
+	case <-c.stopping:
+		return errConveyerStopped
+	case ch <- data:
+		return nil
+	}
+}
+
+func (c *Conveyer) Run(ctx context.Context) error {
+	c.mu.Lock()
+	if c.started {
+		c.mu.Unlock()
+		return errors.New("conveyer has already run")
+	}
+	c.started = true
+	c.mu.Unlock()
+
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var workers sync.WaitGroup
+	var recordError sync.Once
+	var firstErr error
+
+	workers.Add(len(c.handlers))
+	for _, handler := range c.handlers {
+		go func(handler func(context.Context) error) {
+			defer workers.Done()
+
+			if err := handler(runCtx); err != nil {
+				recordError.Do(func() {
+					firstErr = err
+					cancel()
+				})
+			}
+		}(handler)
+	}
+
+	<-runCtx.Done()
+
+	c.mu.Lock()
+	close(c.stopping)
+	c.mu.Unlock()
+
+	workers.Wait()
+	c.activeSends.Wait()
+	for _, ch := range c.channels {
+		close(ch)
+	}
+
+	return firstErr
 }
 
 func (c *Conveyer) Recv(output string) (string, error) {
