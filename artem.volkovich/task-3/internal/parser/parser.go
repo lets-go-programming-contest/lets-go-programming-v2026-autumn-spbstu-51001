@@ -8,8 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
-	"strings"
 
 	"golang.org/x/net/html/charset"
 	"gopkg.in/yaml.v3"
@@ -20,16 +18,6 @@ const (
 	jsonFilePermission  os.FileMode = 0o600
 )
 
-func valueToFloat(value string) float64 {
-	value = strings.ReplaceAll(value, ",", ".")
-
-	res, err := strconv.ParseFloat(value, 64)
-	if err != nil {
-		panic(err)
-	}
-
-	return res
-}
 
 func getFilenames(yamlPath string) (string, string) {
 	data, err := os.ReadFile(yamlPath)
@@ -67,12 +55,13 @@ func parseXML(inputFilename string) ValCurs {
 	return fileData
 }
 
-func SortValutes(yamlString string) {
+
+func Parser(yamlString string) {
 	inputPath, outputPath := getFilenames(yamlString)
 	currencies := parseXML(inputPath)
 	sort.Slice(currencies.Valutes, func(i, j int) bool {
-		valueL := valueToFloat(currencies.Valutes[i].Value)
-		valueR := valueToFloat(currencies.Valutes[j].Value)
+		valueL := currencies.Valutes[i].Value
+		valueR := currencies.Valutes[j].Value
 
 		return valueL > valueR
 	})
@@ -85,7 +74,7 @@ func writeJSON(outputFilename string, currencies ValCurs) {
 		result = append(result, ValJSON{
 			NumCode:  valute.NumCode,
 			CharCode: valute.CharCode,
-			Value:    valueToFloat(valute.Value),
+			Value:    float64(valute.Value),
 		})
 	}
 
