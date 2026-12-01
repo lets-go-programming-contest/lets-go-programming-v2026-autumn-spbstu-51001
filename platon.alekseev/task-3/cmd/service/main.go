@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 
 	"github.com/swagainator/task-3/internal/config"
 	"github.com/swagainator/task-3/internal/output"
@@ -11,17 +12,21 @@ import (
 func run(configPath string) error {
 	settings, err := config.Load(configPath)
 	if err != nil {
-		return err
+		return fmt.Errorf("load settings: %w", err)
 	}
 
 	values, err := rates.ReadXML(settings.InputFile)
 	if err != nil {
-		return err
+		return fmt.Errorf("read exchange rates: %w", err)
 	}
 
 	rates.SortByValue(values)
 
-	return output.WriteJSON(settings.OutputFile, values)
+	if err := output.WriteJSON(settings.OutputFile, values); err != nil {
+		return fmt.Errorf("save exchange rates: %w", err)
+	}
+
+	return nil
 }
 
 func main() {
