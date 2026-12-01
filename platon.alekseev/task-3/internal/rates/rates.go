@@ -16,12 +16,16 @@ import (
 
 var errUnsupportedCharset = errors.New("unsupported XML charset")
 
+var errMissingValue = errors.New("missing currency value")
+
+type xmlValue float64
+
 type xmlCurrency struct {
-	NumCode  string `xml:"NumCode"`
-	CharCode string `xml:"CharCode"`
-	Nominal  int    `xml:"Nominal"`
-	Name     string `xml:"Name"`
-	Value    string `xml:"Value"`
+	NumCode  string    `xml:"NumCode"`
+	CharCode string    `xml:"CharCode"`
+	Nominal  int       `xml:"Nominal"`
+	Name     string    `xml:"Name"`
+	Value    *xmlValue `xml:"Value"`
 }
 
 type xmlRates struct {
@@ -35,15 +39,17 @@ type Currency struct {
 	Value    float64 `json:"value"`
 }
 
-func parseValue(text string) (float64, error) {
-	normalized := strings.Replace(strings.TrimSpace(text), ",", ".", 1)
+func (v *xmlValue) UnmarshalText(text []byte) error {
+	normalized := strings.Replace(strings.TrimSpace(string(text)), ",", ".", 1)
 
 	value, err := strconv.ParseFloat(normalized, 64)
 	if err != nil {
-		return 0, fmt.Errorf("parse currency value %q: %w", text, err)
+		return fmt.Errorf("parse currency value %q: %w", text, err)
 	}
 
-	return value, nil
+	*v = xmlValue(value)
+
+	return nil
 }
 
 func decodeCurrencies(input io.Reader) ([]Currency, error) {
@@ -78,15 +84,14 @@ func decodeCurrencies(input io.Reader) ([]Currency, error) {
 			numCode = parsed
 		}
 
-		value, err := parseValue(item.Value)
-		if err != nil {
-			return nil, fmt.Errorf("currency %d: %w", index+1, err)
+		if item.Value == nil {
+			return nil, fmt.Errorf("currency %d: %w", index+1, errMissingValue)
 		}
 
 		result = append(result, Currency{
 			NumCode:  numCode,
 			CharCode: item.CharCode,
-			Value:    value,
+			Value:    float64(*item.Value),
 		})
 	}
 
