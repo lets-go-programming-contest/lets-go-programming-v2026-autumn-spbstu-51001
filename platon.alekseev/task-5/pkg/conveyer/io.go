@@ -40,3 +40,20 @@ func (p *pipeline) beginSend(input string) (chan string, error) {
 		return channel, nil
 	}
 }
+
+func (p *pipeline) Recv(output string) (string, error) {
+	p.mu.RLock()
+	channel, exists := p.channels[output]
+	p.mu.RUnlock()
+
+	if !exists {
+		return "", errChanNotFound
+	}
+
+	data, open := <-channel
+	if !open {
+		return "undefined", nil
+	}
+
+	return data, nil
+}
