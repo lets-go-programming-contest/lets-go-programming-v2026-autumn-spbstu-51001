@@ -7,11 +7,13 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// Config описывает YAML-конфигурацию сервиса.
 type Config struct {
 	InputFile  string `yaml:"input-file"`
 	OutputFile string `yaml:"output-file"`
 }
 
+// Load читает YAML-конфигурацию и проверяет обязательные поля.
 func Load(path string) Config {
 	data, err := os.ReadFile(path)
 	if err != nil {
