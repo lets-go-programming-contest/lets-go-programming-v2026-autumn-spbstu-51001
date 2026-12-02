@@ -21,5 +21,7 @@ func main() {
 	doc := parser.Load(cfg.InputFile)
 	currencies := parser.SortAndConvert(doc)
 
-	writer.WriteJSON(cfg.OutputFile, currencies)
+	if err := writer.WriteJSON(cfg.OutputFile, currencies); err != nil {
+		panic(err)
+	}
 }
