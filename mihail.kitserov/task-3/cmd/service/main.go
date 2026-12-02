@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -17,7 +18,10 @@ import (
 	"golang.org/x/text/encoding/charmap"
 )
 
-var ErrUnsupportedCharset = errors.New("unsupported charset")
+var (
+	ErrUnsupportedCharset = errors.New("unsupported charset")
+	errNonFiniteValue     = errors.New("currency value must be finite")
+)
 
 const (
 	dirPermissions  = 0o755
@@ -36,6 +40,7 @@ type Valute struct {
 	Nominal  int    `xml:"Nominal"`
 	Name     string `xml:"Name"`
 	Value    string `xml:"Value"`
+	rate     float64
 }
 
 type ValCurs struct {
@@ -99,15 +104,30 @@ func LoadValCurs(path string) ValCurs {
 		panic(fmt.Sprintf("error decoding XML from %q: %v", path, err))
 	}
 
+	for i := range valCurs.Valutes {
+		valute := &valCurs.Valutes[i]
+
+		rate, err := parseValue(valute.Value)
+		if err != nil {
+			panic(fmt.Sprintf("incorrect Value for %s in %q: %v", valute.CharCode, path, err))
+		}
+
+		valute.rate = rate
+	}
+
 	return valCurs
 }
 
 func parseValue(s string) (float64, error) {
-	normalized := strings.ReplaceAll(s, ",", ".")
+	normalized := strings.ReplaceAll(strings.TrimSpace(s), ",", ".")
 
 	value, err := strconv.ParseFloat(normalized, 64)
 	if err != nil {
 		return 0, fmt.Errorf("parse float %q: %w", normalized, err)
+	}
+
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return 0, fmt.Errorf("%w: %q", errNonFiniteValue, s)
 	}
 
 	return value, nil
@@ -118,14 +138,7 @@ func SortValutesByValueDesc(valCurs ValCurs) []Valute {
 	copy(sorted, valCurs.Valutes)
 
 	sort.Slice(sorted, func(i, j int) bool {
-		valueI, errI := parseValue(sorted[i].Value)
-		valueJ, errJ := parseValue(sorted[j].Value)
-
-		if errI != nil || errJ != nil {
-			return false
-		}
-
-		return valueI > valueJ
+		return sorted[i].rate > sorted[j].rate
 	})
 
 	return sorted
@@ -147,15 +160,10 @@ func SaveValutesJSON(valutes []Valute, outputPath string) {
 			numCode = parsedNumCode
 		}
 
-		value, err := parseValue(valute.Value)
-		if err != nil {
-			value = 0
-		}
-
 		result = append(result, ValuteJSON{
 			NumCode:  numCode,
 			CharCode: valute.CharCode,
-			Value:    value,
+			Value:    valute.rate,
 		})
 	}
 
