@@ -39,8 +39,7 @@ type Valute struct {
 	CharCode string `xml:"CharCode"`
 	Nominal  int    `xml:"Nominal"`
 	Name     string `xml:"Name"`
-	Value    string `xml:"Value"`
-	rate     float64
+	Value    Value  `xml:"Value"`
 }
 
 type ValCurs struct {
@@ -104,33 +103,46 @@ func LoadValCurs(path string) ValCurs {
 		panic(fmt.Sprintf("error decoding XML from %q: %v", path, err))
 	}
 
-	for i := range valCurs.Valutes {
-		valute := &valCurs.Valutes[i]
-
-		rate, err := parseValue(valute.Value)
-		if err != nil {
-			panic(fmt.Sprintf("incorrect Value for %s in %q: %v", valute.CharCode, path, err))
-		}
-
-		valute.rate = rate
-	}
-
 	return valCurs
 }
 
-func parseValue(s string) (float64, error) {
+type Value float64
+
+func (v *Value) UnmarshalText(text []byte) error {
+	s := string(text)
 	normalized := strings.ReplaceAll(strings.TrimSpace(s), ",", ".")
 
 	value, err := strconv.ParseFloat(normalized, 64)
 	if err != nil {
-		return 0, fmt.Errorf("parse float %q: %w", normalized, err)
+		return fmt.Errorf("parse float %q: %w", normalized, err)
 	}
 
 	if math.IsNaN(value) || math.IsInf(value, 0) {
-		return 0, fmt.Errorf("%w: %q", errNonFiniteValue, s)
+		return fmt.Errorf("%w: %q", errNonFiniteValue, s)
 	}
 
-	return value, nil
+	*v = Value(value)
+
+	return nil
+}
+
+func (v *Valute) UnmarshalXML(decoder *xml.Decoder, start xml.StartElement) error {
+	type fields Valute
+
+	// Decode the currency code before parsing the rate, regardless of XML field order.
+	raw := struct {
+		*fields
+		Value string `xml:"Value"`
+	}{fields: (*fields)(v), Value: ""}
+	if err := decoder.DecodeElement(&raw, &start); err != nil {
+		return fmt.Errorf("decode currency: %w", err)
+	}
+
+	if err := v.Value.UnmarshalText([]byte(raw.Value)); err != nil {
+		return fmt.Errorf("incorrect Value for %s: %w", v.CharCode, err)
+	}
+
+	return nil
 }
 
 func SortValutesByValueDesc(valCurs ValCurs) []Valute {
@@ -138,7 +150,7 @@ func SortValutesByValueDesc(valCurs ValCurs) []Valute {
 	copy(sorted, valCurs.Valutes)
 
 	sort.Slice(sorted, func(i, j int) bool {
-		return sorted[i].rate > sorted[j].rate
+		return sorted[i].Value > sorted[j].Value
 	})
 
 	return sorted
@@ -163,7 +175,7 @@ func SaveValutesJSON(valutes []Valute, outputPath string) {
 		result = append(result, ValuteJSON{
 			NumCode:  numCode,
 			CharCode: valute.CharCode,
-			Value:    valute.rate,
+			Value:    float64(valute.Value),
 		})
 	}
 
