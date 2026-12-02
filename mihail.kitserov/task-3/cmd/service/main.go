@@ -21,7 +21,6 @@ var ErrUnsupportedCharset = errors.New("unsupported charset")
 
 const (
 	dirPermissions  = 0o755
-	filePermissions = 0o644
 	jsonPermissions = 0o600
 )
 
@@ -71,21 +70,6 @@ func LoadConfig(path string) Config {
 	}
 
 	return cfg
-}
-
-func EnsureOutputPath(outputPath string) {
-	dir := filepath.Dir(outputPath)
-
-	if err := os.MkdirAll(dir, dirPermissions); err != nil {
-		panic(fmt.Sprintf("error creating directory %q: %v", dir, err))
-	}
-
-	outputFile, err := os.OpenFile(outputPath, os.O_CREATE|os.O_WRONLY, filePermissions)
-	if err != nil {
-		panic(fmt.Sprintf("error creating file %q: %v", outputPath, err))
-	}
-
-	_ = outputFile.Close()
 }
 
 func LoadValCurs(path string) ValCurs {
@@ -199,7 +183,6 @@ func main() {
 	}
 
 	cfg := LoadConfig(*configPath)
-	EnsureOutputPath(cfg.OutputFile)
 
 	valCurs := LoadValCurs(cfg.InputFile)
 
