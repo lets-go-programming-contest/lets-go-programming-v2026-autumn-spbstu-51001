@@ -14,10 +14,31 @@ import (
 	"golang.org/x/text/transform"
 )
 
+var errUnsupportedEncoding = errors.New("unsupported XML encoding")
+var ErrEmptyValue = errors.New("empty rate value")
+
+type Rate float64
+
+func (r *Rate) UnmarshalText(text []byte) error {
+	trimmed := strings.TrimSpace(string(text))
+	if trimmed == "" {
+		return ErrEmptyValue
+	}
+
+	value, err := strconv.ParseFloat(
+		strings.Replace(trimmed, ",", ".", 1), 64,
+	)
+	if err != nil {
+		return fmt.Errorf("invalid rate: %v", err)
+	}
+	*r = Rate(value)
+	return nil
+}
+
 type Currency struct {
-	NumCode  int     `json:"num_code"`
-	CharCode string  `json:"char_code"`
-	Value    float64 `json:"value"`
+	NumCode  int    `json:"num_code"`
+	CharCode string `json:"char_code"`
+	Value    Rate   `json:"value"`
 }
 
 type valCurs struct {
@@ -28,19 +49,6 @@ type valute struct {
 	NumCode  int    `xml:"NumCode"`
 	CharCode string `xml:"CharCode"`
 	Value    string `xml:"Value"`
-}
-
-var errUnsupportedEncoding = errors.New("unsupported XML encoding")
-
-func parseValue(s string) (float64, error) {
-	normalized := strings.ReplaceAll(strings.TrimSpace(s), ",", ".")
-
-	value, err := strconv.ParseFloat(normalized, 64)
-	if err != nil {
-		return 0, fmt.Errorf("parse float %q: %w", normalized, err)
-	}
-
-	return value, nil
 }
 
 func ReadXML(filename string) ([]Currency, error) {
@@ -77,7 +85,12 @@ func ReadXML(filename string) ([]Currency, error) {
 	currencies := make([]Currency, 0, len(data.Valutes))
 
 	for _, item := range data.Valutes {
-		value, err := parseValue(item.Value)
+		var value Rate
+
+		err := value.UnmarshalText([]byte(item.Value))
+		if err != nil {
+
+		}
 		if err != nil {
 			return nil, fmt.Errorf("invalid value for %s: %w", item.CharCode, err)
 		}
