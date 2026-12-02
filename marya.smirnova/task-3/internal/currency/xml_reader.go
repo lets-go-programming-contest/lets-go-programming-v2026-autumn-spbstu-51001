@@ -14,8 +14,10 @@ import (
 	"golang.org/x/text/transform"
 )
 
-var errUnsupportedEncoding = errors.New("unsupported XML encoding")
-var ErrEmptyValue = errors.New("empty rate value")
+var (
+	errUnsupportedEncoding = errors.New("unsupported XML encoding")
+	ErrEmptyValue          = errors.New("empty rate value")
+)
 
 type Rate float64
 
@@ -29,9 +31,11 @@ func (r *Rate) UnmarshalText(text []byte) error {
 		strings.Replace(trimmed, ",", ".", 1), 64,
 	)
 	if err != nil {
-		return fmt.Errorf("invalid rate: %v", err)
+		return fmt.Errorf("invalid rate: %w", err)
 	}
+
 	*r = Rate(value)
+
 	return nil
 }
 
@@ -88,9 +92,6 @@ func ReadXML(filename string) ([]Currency, error) {
 		var value Rate
 
 		err := value.UnmarshalText([]byte(item.Value))
-		if err != nil {
-
-		}
 		if err != nil {
 			return nil, fmt.Errorf("invalid value for %s: %w", item.CharCode, err)
 		}
