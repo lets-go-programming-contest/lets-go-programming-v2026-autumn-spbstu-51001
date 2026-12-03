@@ -3,21 +3,19 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"encoding/xml"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log"
-	"math"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 
+	"github.com/ahahhaha67/lets-go-programming-v2026-autumn-spbstu-51001/ivan.krivoshapov/task-3/internal/currency"
 	"go.yaml.in/yaml/v3"
-	"golang.org/x/text/encoding/charmap"
 )
 
 const dirPermissions = 0o755
@@ -25,29 +23,11 @@ const dirPermissions = 0o755
 var (
 	errMultipleConfigDocuments = errors.New("must contain one YAML document")
 	errMissingConfigPaths      = errors.New("must specify input-file and output-file")
-	errUnsupportedXMLEncoding  = errors.New("unsupported XML encoding")
-	errTrailingXML             = errors.New("unexpected content after ValCurs")
-	errNonFiniteRate           = errors.New("exchange rate must be finite")
 )
 
 type Config struct {
 	InputFile  string `yaml:"input-file"`
 	OutputFile string `yaml:"output-file"`
-}
-
-type Valute struct {
-	ID       string `xml:"ID,attr"`
-	NumCode  string `xml:"NumCode"`
-	CharCode string `xml:"CharCode"`
-	Nominal  int    `xml:"Nominal"`
-	Name     string `xml:"Name"`
-	Value    string `xml:"Value"`
-}
-
-type ValCurs struct {
-	XMLName xml.Name `xml:"ValCurs"`
-	Date    string   `xml:"Date,attr"`
-	Valutes []Valute `xml:"Valute"`
 }
 
 type ValuteJSON struct {
@@ -90,63 +70,11 @@ func LoadConfig(path string) Config {
 	return config
 }
 
-func LoadValCurs(path string) ValCurs {
-	file, err := os.Open(path)
-	if err != nil {
-		panic(fmt.Errorf("open XML %q: %w", path, err))
-	}
-
-	defer func() {
-		if err := file.Close(); err != nil {
-			log.Printf("close XML %q: %v", path, err)
-		}
-	}()
-
-	decoder := xml.NewDecoder(file)
-	decoder.CharsetReader = func(charset string, input io.Reader) (io.Reader, error) {
-		switch strings.ToLower(charset) {
-		case "windows-1251", "cp1251":
-			return charmap.Windows1251.NewDecoder().Reader(input), nil
-		default:
-			return nil, fmt.Errorf("%w %q", errUnsupportedXMLEncoding, charset)
-		}
-	}
-
-	var valCurs ValCurs
-	if err := decoder.Decode(&valCurs); err != nil {
-		panic(fmt.Errorf("decode XML %q: %w", path, err))
-	}
-
-	for {
-		token, err := decoder.Token()
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return valCurs
-			}
-
-			panic(fmt.Errorf("decode XML %q: %w", path, err))
-		}
-
-		switch token := token.(type) {
-		case xml.Comment, xml.ProcInst:
-			continue
-		case xml.CharData:
-			if strings.TrimSpace(string(token)) == "" {
-				continue
-			}
-		}
-
-		panic(fmt.Errorf("%w in %q", errTrailingXML, path))
-	}
-}
-
-func SortValutesByValueDesc(valutes []Valute) []ValuteJSON {
+func toValutesJSON(valutes []currency.Valute) []ValuteJSON {
 	result := make([]ValuteJSON, 0, len(valutes))
 
 	for _, valute := range valutes {
-		charCode := strings.TrimSpace(valute.CharCode)
-
-		// As in the example, an empty numerical code is represented as 0.
+		// A missing numerical code is represented as 0 in JSON.
 		numCode := 0
 
 		if code := strings.TrimSpace(valute.NumCode); code != "" {
@@ -158,29 +86,20 @@ func SortValutesByValueDesc(valutes []Valute) []ValuteJSON {
 			numCode = parsedCode
 		}
 
-		valueText := strings.ReplaceAll(strings.TrimSpace(valute.Value), ",", ".")
-		value, err := strconv.ParseFloat(valueText, 64)
-
-		if err == nil && (math.IsNaN(value) || math.IsInf(value, 0)) {
-			err = errNonFiniteRate
-		}
-
-		if err != nil {
-			panic(fmt.Errorf("invalid Value %q for currency %q: %w", valute.Value, valute.ID, err))
-		}
-
 		result = append(result, ValuteJSON{
 			NumCode:  numCode,
-			CharCode: charCode,
-			Value:    value,
+			CharCode: strings.TrimSpace(valute.CharCode),
+			Value:    valute.Value.Float64(),
 		})
 	}
 
-	sort.SliceStable(result, func(i, j int) bool {
-		return result[i].Value > result[j].Value
-	})
-
 	return result
+}
+
+func sortValutesByValueDesc(valutes []ValuteJSON) {
+	sort.SliceStable(valutes, func(i, j int) bool {
+		return valutes[i].Value > valutes[j].Value
+	})
 }
 
 func SaveValutesJSON(valutes []ValuteJSON, path string) {
@@ -233,7 +152,13 @@ func main() {
 	}
 
 	config := LoadConfig(*configPath)
-	valCurs := LoadValCurs(config.InputFile)
-	sortedValutes := SortValutesByValueDesc(valCurs.Valutes)
-	SaveValutesJSON(sortedValutes, config.OutputFile)
+
+	valCurs, err := currency.LoadValCurs(config.InputFile)
+	if err != nil {
+		panic(err)
+	}
+
+	valutes := toValutesJSON(valCurs.Valutes)
+	sortValutesByValueDesc(valutes)
+	SaveValutesJSON(valutes, config.OutputFile)
 }
