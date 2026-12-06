@@ -3,7 +3,11 @@ package currency
 import (
 	"encoding/xml"
 	"fmt"
+	"io"
 	"os"
+	"strings"
+
+	"golang.org/x/text/encoding/charmap"
 )
 
 type ValCurs struct {
@@ -29,6 +33,17 @@ func Load(path string) (ValCurs, error) {
 	var valCurs ValCurs
 
 	decoder := xml.NewDecoder(file)
+	decoder.CharsetReader = func(charset string, input io.Reader) (io.Reader, error) {
+		switch strings.ToLower(charset) {
+		case "windows-1251":
+			return charmap.Windows1251.NewDecoder().Reader(input), nil
+		case "utf-8", "":
+			return input, nil
+		default:
+			return nil, fmt.Errorf("unsupported charset: %s", charset)
+		}
+	}
+
 	if err := decoder.Decode(&valCurs); err != nil {
 		return ValCurs{}, fmt.Errorf("decode xml: %w", err)
 	}
