@@ -20,7 +20,7 @@ type Valute struct {
 	CharCode string `xml:"CharCode"`
 	Nominal  int    `xml:"Nominal"`
 	Name     string `xml:"Name"`
-	Value    string `xml:"Value"`
+	Value    Value  `xml:"Value"`
 }
 
 func Load(path string) (ValCurs, error) {
