@@ -4,6 +4,7 @@ import (
 	"flag"
 
 	"github.com/uncharted-bread/task-3/internal/config"
+	"github.com/uncharted-bread/task-3/internal/currency"
 )
 
 func main() {
@@ -15,5 +16,10 @@ func main() {
 		panic(err)
 	}
 
-	_ = cfg
+	valCurs, err := currency.Load(cfg.InputFile)
+	if err != nil {
+		panic(err)
+	}
+
+	_ = valCurs
 }
