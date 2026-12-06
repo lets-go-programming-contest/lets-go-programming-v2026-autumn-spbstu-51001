@@ -24,5 +24,13 @@ func Load(path string) (Config, error) {
 		return Config{}, fmt.Errorf("parse config file: %w", err)
 	}
 
+	if cfg.InputFile == "" {
+		return Config{}, fmt.Errorf("input-file is not set in config")
+	}
+
+	if cfg.OutputFile == "" {
+		return Config{}, fmt.Errorf("output-file is not set in config")
+	}
+
 	return cfg, nil
 }
