@@ -33,14 +33,14 @@ type currency struct {
 type RateValue float64
 
 func (v *RateValue) UnmarshalText(text []byte) error {
-	s := strings.TrimSpace(string(text))
-	if s == "" {
+	rateText := strings.TrimSpace(string(text))
+	if rateText == "" {
 		return errEmptyValue
 	}
 
-	value, err := strconv.ParseFloat(strings.ReplaceAll(s, ",", "."), 64)
+	value, err := strconv.ParseFloat(strings.ReplaceAll(rateText, ",", "."), 64)
 	if err != nil {
-		return fmt.Errorf("parse Value %q: %w", s, err)
+		return fmt.Errorf("parse Value %q: %w", rateText, err)
 	}
 
 	*v = RateValue(value)
@@ -74,7 +74,11 @@ func Run(configPath string) error {
 		return currencies[i].Value > currencies[j].Value
 	})
 
-	return output.SaveJSON(cfg.OutputFile, currencies)
+	if err := output.SaveJSON(cfg.OutputFile, currencies); err != nil {
+		return fmt.Errorf("save currencies to JSON: %w", err)
+	}
+
+	return nil
 }
 
 func loadConfig(path string) (config, error) {
