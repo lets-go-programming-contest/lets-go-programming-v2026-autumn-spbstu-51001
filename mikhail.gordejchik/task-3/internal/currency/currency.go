@@ -2,6 +2,7 @@ package currency
 
 import (
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,6 +11,8 @@ import (
 
 	"golang.org/x/text/encoding/charmap"
 )
+
+var errUnsupportedCharset = errors.New("unsupported charset")
 
 type ValCurs struct {
 	Date    string   `xml:"Date,attr"`
@@ -41,7 +44,7 @@ func Load(path string) (ValCurs, error) {
 		case "utf-8", "":
 			return input, nil
 		default:
-			return nil, fmt.Errorf("unsupported charset: %s", charset)
+			return nil, fmt.Errorf("%w: %s", errUnsupportedCharset, charset)
 		}
 	}
 

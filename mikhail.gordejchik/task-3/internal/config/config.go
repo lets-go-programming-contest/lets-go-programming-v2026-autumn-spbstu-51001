@@ -1,10 +1,16 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
 	"gopkg.in/yaml.v3"
+)
+
+var (
+	errInputFileNotSet  = errors.New("input-file is not set in config")
+	errOutputFileNotSet = errors.New("output-file is not set in config")
 )
 
 type Config struct {
@@ -25,11 +31,11 @@ func Load(path string) (Config, error) {
 	}
 
 	if cfg.InputFile == "" {
-		return Config{}, fmt.Errorf("input-file is not set in config")
+		return Config{}, errInputFileNotSet
 	}
 
 	if cfg.OutputFile == "" {
-		return Config{}, fmt.Errorf("output-file is not set in config")
+		return Config{}, errOutputFileNotSet
 	}
 
 	return cfg, nil
