@@ -1,6 +1,12 @@
 package output
 
-import "github.com/uncharted-bread/task-3/internal/currency"
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"github.com/uncharted-bread/task-3/internal/currency"
+)
 
 type Currency struct {
 	NumCode  int     `json:"num_code"`
@@ -20,4 +26,17 @@ func FromValutes(valutes []currency.Valute) []Currency {
 	}
 
 	return result
+}
+
+func Save(path string, currencies []Currency) error {
+	data, err := json.MarshalIndent(currencies, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal json: %w", err)
+	}
+
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		return fmt.Errorf("write output file: %w", err)
+	}
+
+	return nil
 }

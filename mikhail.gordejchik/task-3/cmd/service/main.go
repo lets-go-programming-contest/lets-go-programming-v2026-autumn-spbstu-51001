@@ -5,6 +5,7 @@ import (
 
 	"github.com/uncharted-bread/task-3/internal/config"
 	"github.com/uncharted-bread/task-3/internal/currency"
+	"github.com/uncharted-bread/task-3/internal/output"
 )
 
 func main() {
@@ -23,5 +24,7 @@ func main() {
 
 	sorted := currency.SortByValueDesc(valCurs.Valutes)
 
-	_ = sorted
+	if err := output.Save(cfg.OutputFile, output.FromValutes(sorted)); err != nil {
+		panic(err)
+	}
 }
