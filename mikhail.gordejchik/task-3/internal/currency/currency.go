@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
 	"strings"
 
 	"golang.org/x/text/encoding/charmap"
@@ -49,4 +50,15 @@ func Load(path string) (ValCurs, error) {
 	}
 
 	return valCurs, nil
+}
+
+func SortByValueDesc(valutes []Valute) []Valute {
+	sorted := make([]Valute, len(valutes))
+	copy(sorted, valutes)
+
+	sort.Slice(sorted, func(i, j int) bool {
+		return sorted[i].Value > sorted[j].Value
+	})
+
+	return sorted
 }

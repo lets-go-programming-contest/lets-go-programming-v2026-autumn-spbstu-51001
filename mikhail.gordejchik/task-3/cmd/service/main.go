@@ -21,5 +21,7 @@ func main() {
 		panic(err)
 	}
 
-	_ = valCurs
+	sorted := currency.SortByValueDesc(valCurs.Valutes)
+
+	_ = sorted
 }
