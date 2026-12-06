@@ -9,6 +9,11 @@ import (
 	"github.com/uncharted-bread/task-3/internal/currency"
 )
 
+const (
+	dirPermissions  = 0o755
+	filePermissions = 0o600
+)
+
 type Currency struct {
 	NumCode  int     `json:"num_code"`
 	CharCode string  `json:"char_code"`
@@ -35,11 +40,11 @@ func Save(path string, currencies []Currency) error {
 		return fmt.Errorf("marshal json: %w", err)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), dirPermissions); err != nil {
 		return fmt.Errorf("create output directory: %w", err)
 	}
 
-	if err := os.WriteFile(path, data, 0644); err != nil {
+	if err := os.WriteFile(path, data, filePermissions); err != nil {
 		return fmt.Errorf("write output file: %w", err)
 	}
 
