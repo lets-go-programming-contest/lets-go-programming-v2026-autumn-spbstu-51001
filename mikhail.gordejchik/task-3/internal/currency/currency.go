@@ -32,7 +32,10 @@ func Load(path string) (ValCurs, error) {
 	if err != nil {
 		return ValCurs{}, fmt.Errorf("open input file: %w", err)
 	}
-	defer file.Close()
+
+	defer func() {
+		_ = file.Close()
+	}()
 
 	var valCurs ValCurs
 
