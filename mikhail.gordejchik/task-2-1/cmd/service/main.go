@@ -1,27 +1,46 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/uncharted-bread/task-2-1/internal/temperature"
 )
 
-func main() {
-	var departments int
+const (
+	minCount = 1
+	maxCount = 1000
+)
 
-	_, err := fmt.Scan(&departments)
+var errCountOutOfRange = errors.New("count is out of range")
+
+func readCount() (int, error) {
+	var count int
+
+	_, err := fmt.Scan(&count)
 	if err != nil {
-		fmt.Println("Error while reading departments count:", err)
+		return 0, fmt.Errorf("reading count: %w", err)
+	}
+
+	if count < minCount || count > maxCount {
+		return 0, fmt.Errorf("%w [%d, %d]: %d", errCountOutOfRange, minCount, maxCount, count)
+	}
+
+	return count, nil
+}
+
+func main() {
+	departments, err := readCount()
+	if err != nil {
+		fmt.Println("Invalid departments count:", err)
 
 		return
 	}
 
 	for range departments {
-		var employees int
-
-		_, err = fmt.Scan(&employees)
+		employees, err := readCount()
 		if err != nil {
-			fmt.Println("Error while reading employees count:", err)
+			fmt.Println("Invalid employees count:", err)
 
 			return
 		}
