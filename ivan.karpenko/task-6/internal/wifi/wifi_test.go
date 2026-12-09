@@ -1,6 +1,7 @@
 package wifi_test
 
 import (
+	"io/fs"
 	"net"
 	"testing"
 
@@ -46,4 +47,21 @@ func TestWiFiEmptyInterfaces(t *testing.T) {
 	addresses, err := service.GetAddresses()
 	require.NoError(t, err)
 	require.Equal(t, []net.HardwareAddr{}, addresses)
+}
+
+func TestWiFiInterfacesError(t *testing.T) {
+	t.Parallel()
+
+	wantErr := fs.ErrPermission
+	handle := NewWiFiHandle(t)
+	handle.On("Interfaces").Return(nil, wantErr).Twice()
+	service := servicewifi.New(handle)
+
+	names, err := service.GetNames()
+	require.ErrorIs(t, err, wantErr)
+	require.Nil(t, names)
+
+	addresses, err := service.GetAddresses()
+	require.ErrorIs(t, err, wantErr)
+	require.Nil(t, addresses)
 }
