@@ -24,5 +24,9 @@ func (r Range) Apply(operator string, value int) Range {
 }
 
 func (r Range) Optimal() int {
+	if r.lower > r.upper {
+		return -1
+	}
+
 	return r.lower
 }
