@@ -1,6 +1,8 @@
 package db_test
 
 import (
+	"database/sql"
+	"io"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -33,10 +35,16 @@ func TestNamesQueries(t *testing.T) {
 func testNamesQuery(t *testing.T, statement string, call func(db.DBService) ([]string, error)) {
 	t.Helper()
 
+	queryErr := sql.ErrConnDone
+	rowErr := io.ErrUnexpectedEOF
+
 	cases := []struct {
-		name string
-		rows *sqlmock.Rows
-		want []string
+		name     string
+		rows     *sqlmock.Rows
+		queryErr error
+		want     []string
+		wantErr  error
+		wantText string
 	}{
 		{
 			name: "success",
@@ -44,6 +52,18 @@ func testNamesQuery(t *testing.T, statement string, call func(db.DBService) ([]s
 			want: []string{"Ada", "Linus"},
 		},
 		{name: "empty", rows: sqlmock.NewRows([]string{"name"})},
+		{name: "query error", queryErr: queryErr, wantErr: queryErr, wantText: "db query"},
+		{
+			name:     "scan error",
+			rows:     sqlmock.NewRows([]string{"name"}).AddRow(nil),
+			wantText: "rows scanning",
+		},
+		{
+			name:     "row error",
+			rows:     sqlmock.NewRows([]string{"name"}).AddRow("Ada").AddRow("Linus").RowError(1, rowErr),
+			wantErr:  rowErr,
+			wantText: "rows error",
+		},
 	}
 
 	for _, tc := range cases {
@@ -58,12 +78,29 @@ func testNamesQuery(t *testing.T, statement string, call func(db.DBService) ([]s
 				require.NoError(t, mock.ExpectationsWereMet())
 			})
 
-			mock.ExpectQuery(statement).WillReturnRows(tc.rows).RowsWillBeClosed()
+			query := mock.ExpectQuery(statement)
+			if tc.queryErr != nil {
+				query.WillReturnError(tc.queryErr)
+			} else {
+				query.WillReturnRows(tc.rows).RowsWillBeClosed()
+			}
+
 			mock.ExpectClose()
 
 			names, err := call(db.New(conn))
-			require.NoError(t, err)
 			require.Equal(t, tc.want, names)
+
+			if tc.wantText == "" {
+				require.NoError(t, err)
+
+				return
+			}
+
+			require.ErrorContains(t, err, tc.wantText)
+
+			if tc.wantErr != nil {
+				require.ErrorIs(t, err, tc.wantErr)
+			}
 		})
 	}
 }
