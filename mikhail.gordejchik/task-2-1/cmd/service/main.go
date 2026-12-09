@@ -11,6 +11,8 @@ func main() {
 
 	_, err := fmt.Scan(&departments)
 	if err != nil {
+		fmt.Println("Error while reading departments count:", err)
+
 		return
 	}
 
@@ -19,6 +21,8 @@ func main() {
 
 		_, err = fmt.Scan(&employees)
 		if err != nil {
+			fmt.Println("Error while reading employees count:", err)
+
 			return
 		}
 
@@ -32,12 +36,14 @@ func main() {
 
 			_, err = fmt.Scan(&operator, &value)
 			if err != nil {
+				fmt.Println("Error while reading temperature request:", err)
+
 				return
 			}
 
 			tempRange, err = tempRange.Apply(operator, value)
 			if err != nil {
-				fmt.Println(err)
+				fmt.Println("Error while applying temperature request:", err)
 
 				return
 			}
