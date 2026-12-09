@@ -1,6 +1,10 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/uncharted-bread/task-2-1/internal/temperature"
+)
 
 func main() {
 	var departments int
@@ -18,6 +22,8 @@ func main() {
 			return
 		}
 
+		tempRange := temperature.NewRange()
+
 		for range employees {
 			var (
 				operator string
@@ -28,6 +34,10 @@ func main() {
 			if err != nil {
 				return
 			}
+
+			tempRange = tempRange.Apply(operator, value)
+
+			fmt.Println(tempRange.Optimal())
 		}
 	}
 }
