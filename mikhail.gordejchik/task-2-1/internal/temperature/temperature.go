@@ -1,5 +1,12 @@
 package temperature
 
+import (
+	"errors"
+	"fmt"
+)
+
+var ErrInvalidOperator = errors.New("operator must be >= or <=")
+
 type Range struct {
 	lower int
 	upper int
@@ -12,15 +19,17 @@ func NewRange() Range {
 	}
 }
 
-func (r Range) Apply(operator string, value int) Range {
+func (r Range) Apply(operator string, value int) (Range, error) {
 	switch operator {
 	case ">=":
 		r.lower = max(r.lower, value)
 	case "<=":
 		r.upper = min(r.upper, value)
+	default:
+		return r, fmt.Errorf("%w, got %q", ErrInvalidOperator, operator)
 	}
 
-	return r
+	return r, nil
 }
 
 func (r Range) Optimal() int {

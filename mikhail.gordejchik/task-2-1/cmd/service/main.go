@@ -35,7 +35,12 @@ func main() {
 				return
 			}
 
-			tempRange = tempRange.Apply(operator, value)
+			tempRange, err = tempRange.Apply(operator, value)
+			if err != nil {
+				fmt.Println(err)
+
+				return
+			}
 
 			fmt.Println(tempRange.Optimal())
 		}
