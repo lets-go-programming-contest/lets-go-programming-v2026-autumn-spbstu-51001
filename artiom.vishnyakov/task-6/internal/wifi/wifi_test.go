@@ -12,14 +12,16 @@ import (
 	wifiservice "github.com/ArtConion/task-6/internal/wifi"
 )
 
+const interfacesMethod = "Interfaces"
+
 var errInterfaces = errors.New("interfaces failed")
 
 type mockWiFiHandle struct {
 	mock.Mock
 }
 
-func (m *mockWiFiHandle) Interfaces() ([]*wifi.Interface, error) {
-	args := m.Called()
+func (handle *mockWiFiHandle) Interfaces() ([]*wifi.Interface, error) {
+	args := handle.Called()
 
 	interfaces, _ := args.Get(0).([]*wifi.Interface)
 
@@ -44,15 +46,17 @@ func newInterfaces() []*wifi.Interface {
 func TestGetAddressesSuccess(t *testing.T) {
 	t.Parallel()
 
+	interfaces := newInterfaces()
+
 	handle := new(mockWiFiHandle)
-	handle.On("Interfaces").Return(newInterfaces(), nil)
+	handle.On(interfacesMethod).Return(interfaces, nil)
 
 	addrs, err := wifiservice.New(handle).GetAddresses()
 
 	require.NoError(t, err)
 	require.Equal(t, []net.HardwareAddr{
-		newInterfaces()[0].HardwareAddr,
-		newInterfaces()[1].HardwareAddr,
+		interfaces[0].HardwareAddr,
+		interfaces[1].HardwareAddr,
 	}, addrs)
 	handle.AssertExpectations(t)
 }
@@ -61,7 +65,7 @@ func TestGetAddressesError(t *testing.T) {
 	t.Parallel()
 
 	handle := new(mockWiFiHandle)
-	handle.On("Interfaces").Return(nil, errInterfaces)
+	handle.On(interfacesMethod).Return(nil, errInterfaces)
 
 	addrs, err := wifiservice.New(handle).GetAddresses()
 
@@ -74,7 +78,7 @@ func TestGetNamesSuccess(t *testing.T) {
 	t.Parallel()
 
 	handle := new(mockWiFiHandle)
-	handle.On("Interfaces").Return(newInterfaces(), nil)
+	handle.On(interfacesMethod).Return(newInterfaces(), nil)
 
 	names, err := wifiservice.New(handle).GetNames()
 
@@ -87,7 +91,7 @@ func TestGetNamesError(t *testing.T) {
 	t.Parallel()
 
 	handle := new(mockWiFiHandle)
-	handle.On("Interfaces").Return(nil, errInterfaces)
+	handle.On(interfacesMethod).Return(nil, errInterfaces)
 
 	names, err := wifiservice.New(handle).GetNames()
 

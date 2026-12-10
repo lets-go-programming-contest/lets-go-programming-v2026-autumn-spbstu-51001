@@ -36,12 +36,12 @@ func newMock(t *testing.T) (*sql.DB, sqlmock.Sqlmock) {
 func TestGetNamesSuccess(t *testing.T) {
 	t.Parallel()
 
-	service, mock := newMock(t)
+	sqlDB, mock := newMock(t)
 
 	mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("alice").AddRow("bob"))
 
-	names, err := db.New(service).GetNames()
+	names, err := db.New(sqlDB).GetNames()
 
 	require.NoError(t, err)
 	require.Equal(t, []string{"alice", "bob"}, names)
@@ -51,11 +51,11 @@ func TestGetNamesSuccess(t *testing.T) {
 func TestGetNamesQueryError(t *testing.T) {
 	t.Parallel()
 
-	service, mock := newMock(t)
+	sqlDB, mock := newMock(t)
 
 	mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).WillReturnError(errQuery)
 
-	names, err := db.New(service).GetNames()
+	names, err := db.New(sqlDB).GetNames()
 
 	require.ErrorContains(t, err, "db query")
 	require.Nil(t, names)
@@ -65,12 +65,12 @@ func TestGetNamesQueryError(t *testing.T) {
 func TestGetNamesScanError(t *testing.T) {
 	t.Parallel()
 
-	service, mock := newMock(t)
+	sqlDB, mock := newMock(t)
 
 	mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow(nil))
 
-	names, err := db.New(service).GetNames()
+	names, err := db.New(sqlDB).GetNames()
 
 	require.ErrorContains(t, err, "rows scanning")
 	require.Nil(t, names)
@@ -80,12 +80,12 @@ func TestGetNamesScanError(t *testing.T) {
 func TestGetNamesRowsError(t *testing.T) {
 	t.Parallel()
 
-	service, mock := newMock(t)
+	sqlDB, mock := newMock(t)
 
 	mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("alice").RowError(0, errRows))
 
-	names, err := db.New(service).GetNames()
+	names, err := db.New(sqlDB).GetNames()
 
 	require.ErrorContains(t, err, "rows error")
 	require.Nil(t, names)
@@ -95,12 +95,12 @@ func TestGetNamesRowsError(t *testing.T) {
 func TestGetUniqueNamesSuccess(t *testing.T) {
 	t.Parallel()
 
-	service, mock := newMock(t)
+	sqlDB, mock := newMock(t)
 
 	mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("alice").AddRow("carol"))
 
-	names, err := db.New(service).GetUniqueNames()
+	names, err := db.New(sqlDB).GetUniqueNames()
 
 	require.NoError(t, err)
 	require.Equal(t, []string{"alice", "carol"}, names)
@@ -110,11 +110,11 @@ func TestGetUniqueNamesSuccess(t *testing.T) {
 func TestGetUniqueNamesQueryError(t *testing.T) {
 	t.Parallel()
 
-	service, mock := newMock(t)
+	sqlDB, mock := newMock(t)
 
 	mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).WillReturnError(errQuery)
 
-	names, err := db.New(service).GetUniqueNames()
+	names, err := db.New(sqlDB).GetUniqueNames()
 
 	require.ErrorContains(t, err, "db query")
 	require.Nil(t, names)
@@ -124,12 +124,12 @@ func TestGetUniqueNamesQueryError(t *testing.T) {
 func TestGetUniqueNamesScanError(t *testing.T) {
 	t.Parallel()
 
-	service, mock := newMock(t)
+	sqlDB, mock := newMock(t)
 
 	mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow(nil))
 
-	names, err := db.New(service).GetUniqueNames()
+	names, err := db.New(sqlDB).GetUniqueNames()
 
 	require.ErrorContains(t, err, "rows scanning")
 	require.Nil(t, names)
@@ -139,12 +139,12 @@ func TestGetUniqueNamesScanError(t *testing.T) {
 func TestGetUniqueNamesRowsError(t *testing.T) {
 	t.Parallel()
 
-	service, mock := newMock(t)
+	sqlDB, mock := newMock(t)
 
 	mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("alice").RowError(0, errRows))
 
-	names, err := db.New(service).GetUniqueNames()
+	names, err := db.New(sqlDB).GetUniqueNames()
 
 	require.ErrorContains(t, err, "rows error")
 	require.Nil(t, names)
