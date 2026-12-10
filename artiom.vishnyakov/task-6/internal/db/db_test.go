@@ -22,7 +22,12 @@ var (
 	errRows  = errors.New("rows failed")
 )
 
-func newMock(t *testing.T) (*sql.DB, sqlmock.Sqlmock) {
+type mockDB struct {
+	database *sql.DB
+	mock     sqlmock.Sqlmock
+}
+
+func newMock(t *testing.T) *mockDB {
 	t.Helper()
 
 	sqlDB, mock, err := sqlmock.New()
@@ -30,123 +35,123 @@ func newMock(t *testing.T) (*sql.DB, sqlmock.Sqlmock) {
 
 	t.Cleanup(func() { _ = sqlDB.Close() })
 
-	return sqlDB, mock
+	return &mockDB{database: sqlDB, mock: mock}
 }
 
 func TestGetNamesSuccess(t *testing.T) {
 	t.Parallel()
 
-	sqlDB, mock := newMock(t)
+	handle := newMock(t)
 
-	mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).
+	handle.mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("alice").AddRow("bob"))
 
-	names, err := db.New(sqlDB).GetNames()
+	names, err := db.New(handle.database).GetNames()
 
 	require.NoError(t, err)
 	require.Equal(t, []string{"alice", "bob"}, names)
-	require.NoError(t, mock.ExpectationsWereMet())
+	require.NoError(t, handle.mock.ExpectationsWereMet())
 }
 
 func TestGetNamesQueryError(t *testing.T) {
 	t.Parallel()
 
-	sqlDB, mock := newMock(t)
+	handle := newMock(t)
 
-	mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).WillReturnError(errQuery)
+	handle.mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).WillReturnError(errQuery)
 
-	names, err := db.New(sqlDB).GetNames()
+	names, err := db.New(handle.database).GetNames()
 
 	require.ErrorContains(t, err, "db query")
 	require.Nil(t, names)
-	require.NoError(t, mock.ExpectationsWereMet())
+	require.NoError(t, handle.mock.ExpectationsWereMet())
 }
 
 func TestGetNamesScanError(t *testing.T) {
 	t.Parallel()
 
-	sqlDB, mock := newMock(t)
+	handle := newMock(t)
 
-	mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).
+	handle.mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow(nil))
 
-	names, err := db.New(sqlDB).GetNames()
+	names, err := db.New(handle.database).GetNames()
 
 	require.ErrorContains(t, err, "rows scanning")
 	require.Nil(t, names)
-	require.NoError(t, mock.ExpectationsWereMet())
+	require.NoError(t, handle.mock.ExpectationsWereMet())
 }
 
 func TestGetNamesRowsError(t *testing.T) {
 	t.Parallel()
 
-	sqlDB, mock := newMock(t)
+	handle := newMock(t)
 
-	mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).
+	handle.mock.ExpectQuery(regexp.QuoteMeta(namesQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("alice").RowError(0, errRows))
 
-	names, err := db.New(sqlDB).GetNames()
+	names, err := db.New(handle.database).GetNames()
 
 	require.ErrorContains(t, err, "rows error")
 	require.Nil(t, names)
-	require.NoError(t, mock.ExpectationsWereMet())
+	require.NoError(t, handle.mock.ExpectationsWereMet())
 }
 
 func TestGetUniqueNamesSuccess(t *testing.T) {
 	t.Parallel()
 
-	sqlDB, mock := newMock(t)
+	handle := newMock(t)
 
-	mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).
+	handle.mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("alice").AddRow("carol"))
 
-	names, err := db.New(sqlDB).GetUniqueNames()
+	names, err := db.New(handle.database).GetUniqueNames()
 
 	require.NoError(t, err)
 	require.Equal(t, []string{"alice", "carol"}, names)
-	require.NoError(t, mock.ExpectationsWereMet())
+	require.NoError(t, handle.mock.ExpectationsWereMet())
 }
 
 func TestGetUniqueNamesQueryError(t *testing.T) {
 	t.Parallel()
 
-	sqlDB, mock := newMock(t)
+	handle := newMock(t)
 
-	mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).WillReturnError(errQuery)
+	handle.mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).WillReturnError(errQuery)
 
-	names, err := db.New(sqlDB).GetUniqueNames()
+	names, err := db.New(handle.database).GetUniqueNames()
 
 	require.ErrorContains(t, err, "db query")
 	require.Nil(t, names)
-	require.NoError(t, mock.ExpectationsWereMet())
+	require.NoError(t, handle.mock.ExpectationsWereMet())
 }
 
 func TestGetUniqueNamesScanError(t *testing.T) {
 	t.Parallel()
 
-	sqlDB, mock := newMock(t)
+	handle := newMock(t)
 
-	mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).
+	handle.mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow(nil))
 
-	names, err := db.New(sqlDB).GetUniqueNames()
+	names, err := db.New(handle.database).GetUniqueNames()
 
 	require.ErrorContains(t, err, "rows scanning")
 	require.Nil(t, names)
-	require.NoError(t, mock.ExpectationsWereMet())
+	require.NoError(t, handle.mock.ExpectationsWereMet())
 }
 
 func TestGetUniqueNamesRowsError(t *testing.T) {
 	t.Parallel()
 
-	sqlDB, mock := newMock(t)
+	handle := newMock(t)
 
-	mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).
+	handle.mock.ExpectQuery(regexp.QuoteMeta(uniqueQuery)).
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("alice").RowError(0, errRows))
 
-	names, err := db.New(sqlDB).GetUniqueNames()
+	names, err := db.New(handle.database).GetUniqueNames()
 
 	require.ErrorContains(t, err, "rows error")
 	require.Nil(t, names)
-	require.NoError(t, mock.ExpectationsWereMet())
+	require.NoError(t, handle.mock.ExpectationsWereMet())
 }
