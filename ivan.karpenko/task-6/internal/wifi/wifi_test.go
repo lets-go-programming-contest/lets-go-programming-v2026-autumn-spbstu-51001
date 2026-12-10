@@ -20,15 +20,18 @@ func TestWiFiListsInterfaces(t *testing.T) {
 		{Name: "wlan0", HardwareAddr: first},
 		{Name: "wlan1", HardwareAddr: second},
 	}
-	handle := NewWiFiHandle(t)
-	handle.On("Interfaces").Return(interfaces, nil).Twice()
-	service := servicewifi.New(handle)
 
-	names, err := service.GetNames()
+	namesHandle := NewWiFiHandle(t)
+	namesHandle.On("Interfaces").Return(interfaces, nil).Once()
+
+	names, err := servicewifi.New(namesHandle).GetNames()
 	require.NoError(t, err)
 	require.Equal(t, []string{"wlan0", "wlan1"}, names)
 
-	addresses, err := service.GetAddresses()
+	addressesHandle := NewWiFiHandle(t)
+	addressesHandle.On("Interfaces").Return(interfaces, nil).Once()
+
+	addresses, err := servicewifi.New(addressesHandle).GetAddresses()
 	require.NoError(t, err)
 	require.Equal(t, []net.HardwareAddr{first, second}, addresses)
 }
@@ -36,15 +39,17 @@ func TestWiFiListsInterfaces(t *testing.T) {
 func TestWiFiEmptyInterfaces(t *testing.T) {
 	t.Parallel()
 
-	handle := NewWiFiHandle(t)
-	handle.On("Interfaces").Return(nil, nil).Twice()
-	service := servicewifi.New(handle)
+	namesHandle := NewWiFiHandle(t)
+	namesHandle.On("Interfaces").Return(nil, nil).Once()
 
-	names, err := service.GetNames()
+	names, err := servicewifi.New(namesHandle).GetNames()
 	require.NoError(t, err)
 	require.Equal(t, []string{}, names)
 
-	addresses, err := service.GetAddresses()
+	addressesHandle := NewWiFiHandle(t)
+	addressesHandle.On("Interfaces").Return(nil, nil).Once()
+
+	addresses, err := servicewifi.New(addressesHandle).GetAddresses()
 	require.NoError(t, err)
 	require.Equal(t, []net.HardwareAddr{}, addresses)
 }
@@ -53,15 +58,18 @@ func TestWiFiInterfacesError(t *testing.T) {
 	t.Parallel()
 
 	wantErr := fs.ErrPermission
-	handle := NewWiFiHandle(t)
-	handle.On("Interfaces").Return(nil, wantErr).Twice()
-	service := servicewifi.New(handle)
 
-	names, err := service.GetNames()
+	namesHandle := NewWiFiHandle(t)
+	namesHandle.On("Interfaces").Return(nil, wantErr).Once()
+
+	names, err := servicewifi.New(namesHandle).GetNames()
 	require.ErrorIs(t, err, wantErr)
 	require.Nil(t, names)
 
-	addresses, err := service.GetAddresses()
+	addressesHandle := NewWiFiHandle(t)
+	addressesHandle.On("Interfaces").Return(nil, wantErr).Once()
+
+	addresses, err := servicewifi.New(addressesHandle).GetAddresses()
 	require.ErrorIs(t, err, wantErr)
 	require.Nil(t, addresses)
 }
