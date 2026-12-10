@@ -2,8 +2,6 @@ package conveyer
 
 import "fmt"
 
-// Send отправляет данные в канал с указанным именем.
-// Для незарегистрированного канала возвращается ошибка с текстом ErrChanNotFound.
 func (c *Conveyer) Send(input string, data string) error {
 	channel, err := c.beginSend(input)
 	if err != nil {
@@ -20,9 +18,6 @@ func (c *Conveyer) Send(input string, data string) error {
 	}
 }
 
-// Recv читает данные из канала с указанным именем.
-// Для незарегистрированного канала возвращается ошибка с текстом ErrChanNotFound.
-// Для закрытого канала без данных возвращается UndefinedData.
 func (c *Conveyer) Recv(output string) (string, error) {
 	c.mu.RLock()
 	channel, exists := c.chans[output]
@@ -40,8 +35,6 @@ func (c *Conveyer) Recv(output string) (string, error) {
 	return data, nil
 }
 
-// beginSend проверяет канал и учитывает отправителя, чтобы остановка конвейера
-// не закрыла канал во время отправки.
 func (c *Conveyer) beginSend(input string) (chan string, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()

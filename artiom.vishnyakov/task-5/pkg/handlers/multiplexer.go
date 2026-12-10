@@ -8,8 +8,6 @@ import (
 
 const noMultiplexerSubstring = "no multiplexer"
 
-// MultiplexerFunc объединяет данные из нескольких каналов в один.
-// Данные с подстрокой "no multiplexer" отбрасываются.
 func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -31,7 +29,6 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 	return nil
 }
 
-// forwardData пересылает данные из input в output, отбрасывая отфильтрованные значения.
 func forwardData(ctx context.Context, input chan string, output chan string) {
 	for {
 		select {

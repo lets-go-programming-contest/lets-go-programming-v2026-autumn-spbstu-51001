@@ -13,8 +13,6 @@ const (
 
 var errCantBeDecorated = errors.New("can't be decorated")
 
-// PrefixDecoratorFunc добавляет к данным префикс "decorated: ", если его ещё нет.
-// Данные с подстрокой "no decorator" прерывают работу обработчика с ошибкой.
 func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan string) error {
 	for {
 		select {

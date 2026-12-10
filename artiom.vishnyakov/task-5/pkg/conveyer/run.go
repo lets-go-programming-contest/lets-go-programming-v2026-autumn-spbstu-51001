@@ -5,9 +5,6 @@ import (
 	"sync"
 )
 
-// Run запускает обработчики в отдельных горутинах и блокирует вызывающего,
-// пока не будет отменён контекст или один из обработчиков не вернёт ошибку.
-// Перед возвратом конвейер останавливает обработчики и закрывает все каналы.
 func (c *Conveyer) Run(ctx context.Context) error {
 	if err := c.beginRun(); err != nil {
 		return err
@@ -50,7 +47,6 @@ func (c *Conveyer) Run(ctx context.Context) error {
 	return runErr
 }
 
-// beginRun помечает конвейер запущенным и запрещает повторный запуск.
 func (c *Conveyer) beginRun() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -64,7 +60,6 @@ func (c *Conveyer) beginRun() error {
 	return nil
 }
 
-// snapshotHandlers возвращает копию обработчиков, зарегистрированных до запуска.
 func (c *Conveyer) snapshotHandlers() []func(ctx context.Context) error {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -75,7 +70,6 @@ func (c *Conveyer) snapshotHandlers() []func(ctx context.Context) error {
 	return handlers
 }
 
-// stop останавливает отправку данных и закрывает каналы после завершения отправок.
 func (c *Conveyer) stop() {
 	c.mu.Lock()
 

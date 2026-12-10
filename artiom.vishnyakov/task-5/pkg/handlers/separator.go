@@ -2,7 +2,6 @@ package handlers
 
 import "context"
 
-// SeparatorFunc распределяет данные по выходным каналам по кругу.
 func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string) error {
 	if len(outputs) == 0 {
 		return nil
@@ -19,8 +18,12 @@ func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string
 				return nil
 			}
 
-			target := outputs[index%len(outputs)]
+			target := outputs[index]
+
 			index++
+			if index == len(outputs) {
+				index = 0
+			}
 
 			select {
 			case <-ctx.Done():
