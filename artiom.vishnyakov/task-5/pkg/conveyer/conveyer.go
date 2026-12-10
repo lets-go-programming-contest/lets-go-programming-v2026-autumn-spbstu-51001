@@ -55,7 +55,7 @@ func New(size int) *Conveyer {
 // RegisterDecorator регистрирует модификатор данных между каналами input и output.
 // Отсутствующие каналы создаются автоматически.
 func (c *Conveyer) RegisterDecorator(
-	fn DecoratorFunc,
+	handler DecoratorFunc,
 	input string,
 	output string,
 ) {
@@ -70,14 +70,14 @@ func (c *Conveyer) RegisterDecorator(
 	outputCh := c.chanByName(output)
 
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, inputCh, outputCh)
+		return handler(ctx, inputCh, outputCh)
 	})
 }
 
 // RegisterMultiplexer регистрирует мультиплексор, объединяющий inputs в output.
 // Отсутствующие каналы создаются автоматически.
 func (c *Conveyer) RegisterMultiplexer(
-	fn MultiplexerFunc,
+	handler MultiplexerFunc,
 	inputs []string,
 	output string,
 ) {
@@ -97,14 +97,14 @@ func (c *Conveyer) RegisterMultiplexer(
 	outputCh := c.chanByName(output)
 
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, inputChans, outputCh)
+		return handler(ctx, inputChans, outputCh)
 	})
 }
 
 // RegisterSeparator регистрирует сепаратор, распределяющий input по outputs.
 // Отсутствующие каналы создаются автоматически.
 func (c *Conveyer) RegisterSeparator(
-	fn SeparatorFunc,
+	handler SeparatorFunc,
 	input string,
 	outputs []string,
 ) {
@@ -124,7 +124,7 @@ func (c *Conveyer) RegisterSeparator(
 	}
 
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, inputCh, outputChans)
+		return handler(ctx, inputCh, outputChans)
 	})
 }
 

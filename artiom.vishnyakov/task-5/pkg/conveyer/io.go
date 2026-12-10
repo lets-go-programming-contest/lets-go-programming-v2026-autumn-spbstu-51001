@@ -5,7 +5,7 @@ import "fmt"
 // Send отправляет данные в канал с указанным именем.
 // Для незарегистрированного канала возвращается ошибка с текстом ErrChanNotFound.
 func (c *Conveyer) Send(input string, data string) error {
-	ch, err := c.beginSend(input)
+	channel, err := c.beginSend(input)
 	if err != nil {
 		return err
 	}
@@ -13,7 +13,7 @@ func (c *Conveyer) Send(input string, data string) error {
 	defer c.senders.Done()
 
 	select {
-	case ch <- data:
+	case channel <- data:
 		return nil
 	case <-c.done:
 		return fmt.Errorf("send to channel %q: %w", input, ErrStopped)
@@ -25,14 +25,14 @@ func (c *Conveyer) Send(input string, data string) error {
 // Для закрытого канала без данных возвращается UndefinedData.
 func (c *Conveyer) Recv(output string) (string, error) {
 	c.mu.RLock()
-	ch, exists := c.chans[output]
+	channel, exists := c.chans[output]
 	c.mu.RUnlock()
 
 	if !exists {
 		return "", fmt.Errorf("recv from channel %q: %w", output, ErrChanNotFound)
 	}
 
-	data, opened := <-ch
+	data, opened := <-channel
 	if !opened {
 		return UndefinedData, nil
 	}
@@ -46,7 +46,7 @@ func (c *Conveyer) beginSend(input string) (chan string, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
-	ch, exists := c.chans[input]
+	channel, exists := c.chans[input]
 	if !exists {
 		return nil, fmt.Errorf("send to channel %q: %w", input, ErrChanNotFound)
 	}
@@ -57,6 +57,6 @@ func (c *Conveyer) beginSend(input string) (chan string, error) {
 	default:
 		c.senders.Add(1)
 
-		return ch, nil
+		return channel, nil
 	}
 }
