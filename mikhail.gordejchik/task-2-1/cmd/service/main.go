@@ -15,7 +15,7 @@ const (
 	maxTemperature = 30
 )
 
-var errCountOutOfRange = errors.New("count is out of range")
+var errCountOutOfRange = errors.New("value is out of range")
 
 func readCount(name string) (int, error) {
 	var count int
@@ -53,7 +53,7 @@ func processDepartment() error {
 
 		tempRange, err = tempRange.Apply(operator, value)
 		if err != nil {
-			return err
+			return fmt.Errorf("applying temperature request: %w", err)
 		}
 
 		fmt.Println(tempRange.Optimal())
