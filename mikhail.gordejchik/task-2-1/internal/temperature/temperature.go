@@ -5,6 +5,8 @@ import (
 	"fmt"
 )
 
+const Unreachable = -1
+
 var ErrInvalidOperator = errors.New("operator must be >= or <=")
 
 type Range struct {
@@ -12,10 +14,10 @@ type Range struct {
 	upper int
 }
 
-func NewRange() Range {
+func NewRange(lower, upper int) Range {
 	return Range{
-		lower: 15,
-		upper: 30,
+		lower: lower,
+		upper: upper,
 	}
 }
 
@@ -34,7 +36,7 @@ func (r Range) Apply(operator string, value int) (Range, error) {
 
 func (r Range) Optimal() int {
 	if r.lower > r.upper {
-		return -1
+		return Unreachable
 	}
 
 	return r.lower

@@ -10,6 +10,9 @@ import (
 const (
 	minCount = 1
 	maxCount = 1000
+
+	minTemperature = 15
+	maxTemperature = 30
 )
 
 var errCountOutOfRange = errors.New("count is out of range")
@@ -45,7 +48,7 @@ func main() {
 			return
 		}
 
-		tempRange := temperature.NewRange()
+		tempRange := temperature.NewRange(minTemperature, maxTemperature)
 
 		for range employees {
 			var (
