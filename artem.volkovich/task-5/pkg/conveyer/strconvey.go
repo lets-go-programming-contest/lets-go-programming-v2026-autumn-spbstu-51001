@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	ErrChanNotExist = errors.New("channel not exist")
+	ErrChanNotExist = errors.New("channel not found")
 	ErrConvDone     = errors.New("strConv is done working")
 	ErrConvRunnng   = errors.New("strconv already running")
 )
