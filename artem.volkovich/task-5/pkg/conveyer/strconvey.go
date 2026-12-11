@@ -10,7 +10,7 @@ import (
 var (
 	ErrChanNotExist = errors.New("channel not exist")
 	ErrConvDone     = errors.New("strConv is done working")
-	ErrConvRunnng   = errors.New("strconv already running!")
+	ErrConvRunnng   = errors.New("strconv already running")
 )
 
 const undefined = "undefined"
@@ -44,62 +44,63 @@ func (conv *StrConvey) getFewChans(names []string) []chan string {
 	return result
 }
 
-func (c *StrConvey) close() {
-	close(c.done)
+func (conv *StrConvey) close() {
+	close(conv.done)
 
-	c.sendMu.Lock()
+	conv.sendMu.Lock()
 
-	c.mu.RLock()
+	conv.mu.RLock()
 
-	for _, ch := range c.channels {
+	for _, ch := range conv.channels {
 		close(ch)
 	}
 
-	c.sendMu.Unlock()
+	conv.sendMu.Unlock()
 
-	c.mu.RUnlock()
+	conv.mu.RUnlock()
 }
 
-func (c *StrConvey) lookup(name string) (chan string, bool) {
-	c.mu.RLock()
+func (conv *StrConvey) lookup(name string) (chan string, bool) {
+	conv.mu.RLock()
 
-	defer c.mu.RUnlock()
+	defer conv.mu.RUnlock()
 
-	channel, okay := c.channels[name]
+	channel, okay := conv.channels[name]
 
 	return channel, okay
 }
 
-func (conv *StrConvey) RegisterDecorator(fn decoFunc, input string, output string) {
+func (conv *StrConvey) RegisterDecorator(fun decoFunc, input string, output string) {
 	conv.mu.Lock()
 	inconv, outconv := conv.getChan(input), conv.getChan(output)
-	conv.handlers = append(conv.handlers, func(ctx context.Context) error { return fn(ctx, inconv, outconv) })
+	conv.handlers = append(conv.handlers, func(ctx context.Context) error { return fun(ctx, inconv, outconv) })
 }
 
-func (conv *StrConvey) RegisterMultiplexer(fn multiFunc, inputs []string, output string) {
+func (conv *StrConvey) RegisterMultiplexer(fun multiFunc, inputs []string, output string) {
 	conv.mu.Lock()
 
 	defer conv.mu.Unlock()
 
 	ins, out := conv.getFewChans(inputs), conv.getChan(output)
 	conv.handlers = append(conv.handlers, func(ctx context.Context) error {
-		return fn(ctx, ins, out)
+		return fun(ctx, ins, out)
 	})
 }
 
-func (conv *StrConvey) RegisterSeparator(fn sepaFunc, input string, outputs []string) {
+func (conv *StrConvey) RegisterSeparator(fun sepaFunc, input string, outputs []string) {
 	conv.mu.Lock()
 
 	defer conv.mu.Unlock()
 
 	in, outs := conv.getChan(input), conv.getFewChans(outputs)
 	conv.handlers = append(conv.handlers, func(ctx context.Context) error {
-		return fn(ctx, in, outs)
+		return fun(ctx, in, outs)
 	})
 }
 
 func (conv *StrConvey) Run(ctx context.Context) error {
 	var waitg sync.WaitGroup
+
 	var fonce sync.Once
 
 	conv.mu.Lock()
@@ -135,6 +136,7 @@ func (conv *StrConvey) Run(ctx context.Context) error {
 
 			fonce.Do(func() {
 				handlerError = err
+				
 				cancel()
 			})
 		}()
@@ -174,8 +176,8 @@ func (conv *StrConvey) Send(input string, data string) error {
 	}
 }
 
-func (c *StrConvey) Recv(output string) (string, error) {
-	channel, okay := c.lookup(output)
+func (conv *StrConvey) Recv(output string) (string, error) {
+	channel, okay := conv.lookup(output)
 	if !okay {
 		return "", ErrChanNotExist
 	}
