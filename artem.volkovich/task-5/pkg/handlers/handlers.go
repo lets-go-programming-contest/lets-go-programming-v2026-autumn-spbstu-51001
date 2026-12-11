@@ -14,8 +14,8 @@ const (
 )
 
 var (
-	DecorError     = errors.New("Cannot be decorated")
-	NoOutputsError = errors.New("Empty outputs")
+	ErrDecor     = errors.New("Cannot be decorated")
+	ErrNoOutputs = errors.New("Empty outputs")
 )
 
 func receive(ctx context.Context, input <-chan string) (string, bool) {
@@ -44,7 +44,7 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 		}
 
 		if strings.Contains(data, noDecorator) {
-			return DecorError
+			return ErrDecor
 		}
 
 		if !strings.HasPrefix(data, decorated) {
@@ -59,7 +59,7 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 
 func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string) error {
 	if len(outputs) == 0 {
-		return NoOutputsError
+		return ErrNoOutputs
 	}
 
 	for i := 0; ; i = (i + 1) % len(outputs) {
@@ -75,6 +75,7 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 
 	for _, input := range inputs {
 		wg.Add(1)
+		
 		go func() {
 			defer wg.Done()
 
