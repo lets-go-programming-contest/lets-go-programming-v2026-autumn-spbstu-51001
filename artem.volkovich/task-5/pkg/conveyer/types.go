@@ -23,7 +23,6 @@ type sepaFunc = func(
 	outputs []chan string,
 ) error
 
-
 type StrConvey struct {
 	size     int
 	mu       sync.RWMutex

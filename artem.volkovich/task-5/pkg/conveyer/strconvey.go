@@ -135,10 +135,9 @@ func (conv *StrConvey) Run(ctx context.Context) error {
 			}
 
 			fonce.Do(func() {
+				handlerError = err
 
-				handlerError = err	
 				cancel()
-				
 			})
 		}()
 	}
