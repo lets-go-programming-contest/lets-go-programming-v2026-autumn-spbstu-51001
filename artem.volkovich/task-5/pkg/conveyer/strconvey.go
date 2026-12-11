@@ -155,7 +155,6 @@ func (conv *StrConvey) Run(ctx context.Context) error {
 		return fmt.Errorf("StrConv error: %w", handlerError)
 	}
 
-
 	return nil
 }
 
