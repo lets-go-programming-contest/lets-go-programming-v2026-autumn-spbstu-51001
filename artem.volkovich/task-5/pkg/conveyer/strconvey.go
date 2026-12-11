@@ -31,6 +31,15 @@ func (conv *StrConvey) getChan(name string) chan string {
 	return ch
 }
 
+func (conv *StrConvey) getFewChans (names []string) []chan string{
+	result := make([]chan string, len(names))
+	for i, name := range names {
+		result[i] = conv.getChan(name)
+	}
+ 
+	return result
+}
+
 func (c *StrConvey) close() {
 	close(c.done)
 
@@ -60,9 +69,25 @@ func (conv *StrConvey) RegisterDecorator(fn decoFunc, input string, output strin
 	conv.handlers = append(conv.handlers, func(ctx context.Context) error { return fn(ctx, inconv, outconv) })
 }
 
-func (conv *StrConvey) RegisterMultiplexer()
+func (conv *StrConvey) RegisterMultiplexer(fn multiFunc, inputs []string, output string) {
+	conv.mu.Lock()
+	defer conv.mu.Unlock()
+ 
+	ins, out := conv.getFewChans(inputs), conv.getChan(output)
+	conv.handlers = append(conv.handlers, func(ctx context.Context) error {
+		return fn(ctx, ins, out)
+	})
+}
 
-func (conv *StrConvey) RegisterSeparator()
+func (conv *StrConvey) RegisterSeparator(fn sepaFunc, input string, outputs []string) {
+	conv.mu.Lock()
+	defer conv.mu.Unlock()
+ 
+	in, outs := conv.getChan(input), conv.getFewChans(outputs)
+	conv.handlers = append(conv.handlers, func(ctx context.Context) error {
+		return fn(ctx, in, outs)
+	})
+}
 
 func (conv *StrConvey) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
