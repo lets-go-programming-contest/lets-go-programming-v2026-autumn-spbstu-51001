@@ -8,34 +8,35 @@ import (
 )
 
 var (
-	ErrChanNotExist = errors.New("Channel not exist")
-	ErrConvDone     = errors.New("StrConv is done working")
-	ErrConvRunnng = errors.New("Strconv already running!")
+	ErrChanNotExist = errors.New("channel not exist")
+	ErrConvDone     = errors.New("strConv is done working")
+	ErrConvRunnng   = errors.New("strconv already running!")
 )
 
 const undefined = "undefined"
 
 func New(size int) *StrConvey {
-	return &StrConvey{
-		size:     size,
-		channels: make(map[string]chan string),
-		done:     make(chan struct{}),
-	}
+	strconvey := new(StrConvey)
+	strconvey.size = size
+	strconvey.channels = make(map[string]chan string)
+	strconvey.done = make(chan struct{})
+
+	return strconvey
 }
 
 func (conv *StrConvey) getChan(name string) chan string {
-	ch, ok := conv.channels[name]
-	if !ok {
-		ch = make(chan string, conv.size)
-		conv.channels[name] = ch
+	channel, okay := conv.channels[name]
+	if !okay {
+		channel = make(chan string, conv.size)
+		conv.channels[name] = channel
 	}
 
-	return ch
+	return channel
 }
 
 func (conv *StrConvey) getFewChans(names []string) []chan string {
 	result := make([]chan string, len(names))
-	
+
 	for i, name := range names {
 		result[i] = conv.getChan(name)
 	}
@@ -64,9 +65,9 @@ func (c *StrConvey) lookup(name string) (chan string, bool) {
 
 	defer c.mu.RUnlock()
 
-	ch, ok := c.channels[name]
+	channel, okay := c.channels[name]
 
-	return ch, ok
+	return channel, okay
 }
 
 func (conv *StrConvey) RegisterDecorator(fn decoFunc, input string, output string) {
@@ -98,20 +99,21 @@ func (conv *StrConvey) RegisterSeparator(fn sepaFunc, input string, outputs []st
 }
 
 func (conv *StrConvey) Run(ctx context.Context) error {
-	var wg sync.WaitGroup
+	var waitg sync.WaitGroup
 	var fonce sync.Once
 
 	conv.mu.Lock()
 
 	if conv.started {
 		conv.mu.Unlock()
+
 		return ErrConvRunnng
 	}
 
 	conv.started = true
-	
+
 	handlers := conv.handlers
-	
+
 	conv.mu.Unlock()
 
 	run, cancel := context.WithCancel(ctx)
@@ -121,10 +123,10 @@ func (conv *StrConvey) Run(ctx context.Context) error {
 	var handlerError error
 
 	for _, handler := range handlers {
-		wg.Add(1)
+		waitg.Add(1)
 
 		go func() {
-			defer wg.Done()
+			defer waitg.Done()
 
 			err := handler(run)
 			if err == nil || (run.Err() != nil && errors.Is(err, run.Err())) {
@@ -140,7 +142,7 @@ func (conv *StrConvey) Run(ctx context.Context) error {
 
 	<-run.Done()
 
-	wg.Wait()
+	waitg.Wait()
 
 	if handlerError != nil {
 		return fmt.Errorf("StrConv error: %w", handlerError)
@@ -152,8 +154,8 @@ func (conv *StrConvey) Run(ctx context.Context) error {
 }
 
 func (conv *StrConvey) Send(input string, data string) error {
-	channel, ok := conv.lookup(input)
-	if !ok {
+	channel, okay := conv.lookup(input)
+	if !okay {
 		return ErrChanNotExist
 	}
 
@@ -173,13 +175,13 @@ func (conv *StrConvey) Send(input string, data string) error {
 }
 
 func (c *StrConvey) Recv(output string) (string, error) {
-	ch, ok := c.lookup(output)
-	if !ok {
+	channel, okay := c.lookup(output)
+	if !okay {
 		return "", ErrChanNotExist
 	}
 
-	data, ok := <-ch
-	if !ok {
+	data, okay := <-channel
+	if !okay {
 		return undefined, nil
 	}
 

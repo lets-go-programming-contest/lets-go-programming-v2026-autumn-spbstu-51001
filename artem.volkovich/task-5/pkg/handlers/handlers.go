@@ -14,8 +14,8 @@ const (
 )
 
 var (
-	ErrDecor     = errors.New("Cannot be decorated")
-	ErrNoOutputs = errors.New("Empty outputs")
+	ErrDecor     = errors.New("cannot be decorated")
+	ErrNoOutputs = errors.New("empty outputs")
 )
 
 func receive(ctx context.Context, input <-chan string) (string, bool) {
@@ -71,13 +71,13 @@ func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string
 }
 
 func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan string) error {
-	var wg sync.WaitGroup
+	var waitg sync.WaitGroup
 
 	for _, input := range inputs {
-		wg.Add(1)
-		
+		waitg.Add(1)
+
 		go func() {
-			defer wg.Done()
+			defer waitg.Done()
 
 			for {
 				data, ok := receive(ctx, input)
@@ -96,7 +96,7 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 		}()
 	}
 
-	wg.Wait()
+	waitg.Wait()
 
 	return nil
 }
