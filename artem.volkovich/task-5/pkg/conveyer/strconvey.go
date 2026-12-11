@@ -55,9 +55,9 @@ func (conv *StrConvey) close() {
 		close(ch)
 	}
 
-	conv.sendMu.Unlock()
+	defer conv.sendMu.Unlock()
 
-	conv.mu.RUnlock()
+	defer conv.mu.RUnlock()
 }
 
 func (conv *StrConvey) lookup(name string) (chan string, bool) {
@@ -72,6 +72,9 @@ func (conv *StrConvey) lookup(name string) (chan string, bool) {
 
 func (conv *StrConvey) RegisterDecorator(fun decoFunc, input string, output string) {
 	conv.mu.Lock()
+
+	defer conv.mu.Unlock()
+
 	inconv, outconv := conv.getChan(input), conv.getChan(output)
 	conv.handlers = append(conv.handlers, func(ctx context.Context) error { return fun(ctx, inconv, outconv) })
 }
@@ -104,6 +107,8 @@ func (conv *StrConvey) Run(ctx context.Context) error {
 	var fonce sync.Once
 
 	conv.mu.Lock()
+
+	defer conv.close()
 
 	if conv.started {
 		conv.mu.Unlock()
@@ -150,7 +155,6 @@ func (conv *StrConvey) Run(ctx context.Context) error {
 		return fmt.Errorf("StrConv error: %w", handlerError)
 	}
 
-	conv.close()
 
 	return nil
 }
@@ -162,6 +166,8 @@ func (conv *StrConvey) Send(input string, data string) error {
 	}
 
 	conv.sendMu.RLock()
+
+	defer conv.sendMu.RUnlock()
 
 	select {
 	case <-conv.done:
