@@ -14,7 +14,7 @@ const (
 )
 
 var (
-	ErrDecor     = errors.New("cannot be decorated")
+	ErrDecor     = errors.New("can't be decorated")
 	ErrNoOutputs = errors.New("empty outputs")
 )
 
