@@ -23,26 +23,6 @@ type sepaFunc = func(
 	outputs []chan string,
 ) error
 
-type conveyer interface {
-	RegisterDecorator(
-		fn decoFunc,
-		input string,
-		output string,
-	)
-	RegisterMultiplexer(
-		fn multiFunc,
-		inputs []string,
-		output string,
-	)
-	RegisterSeparator(
-		fn sepaFunc,
-		input string,
-		outputs []string,
-	)
-	Run(ctx context.Context) error
-	Send(input string, data string) error
-	Recv(output string) (string, error)
-}
 
 type StrConvey struct {
 	size     int
