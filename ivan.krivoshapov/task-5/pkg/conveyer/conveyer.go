@@ -47,6 +47,18 @@ func (c *Conveyer) RegisterMultiplexer(
 		})
 }
 
+// RegisterSeparator connects a handler with one input and multiple outputs.
+func (c *Conveyer) RegisterSeparator(
+	fn func(context.Context, chan string, []chan string) error,
+	input string,
+	outputs []string,
+) {
+	c.register([]string{input}, outputs,
+		func(ctx context.Context, inputs, outputs []chan string) error {
+			return fn(ctx, inputs[0], outputs)
+		})
+}
+
 func (c *Conveyer) register(
 	inputs, outputs []string,
 	fn func(context.Context, []chan string, []chan string) error,
