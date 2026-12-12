@@ -10,7 +10,10 @@ import (
 
 const undefined = "undefined"
 
-var errStopped = errors.New("conveyer stopped")
+var (
+	errStopped = errors.New("conveyer stopped")
+	errStarted = errors.New("conveyer already started")
+)
 
 // Conveyer stores channels and handlers for one run of the pipeline.
 type Conveyer struct {
@@ -97,6 +100,54 @@ func (c *Conveyer) channelsFor(ids []string) []chan string {
 		channels[i] = channel
 	}
 	return channels
+}
+
+// Run starts each handler in its own goroutine and waits for cancellation or a handler error.
+// Channels are closed after all handlers and pending sends have stopped.
+func (c *Conveyer) Run(ctx context.Context) error {
+	c.mu.Lock()
+	if c.started {
+		c.mu.Unlock()
+		return errStarted
+	}
+	c.started = true
+	c.mu.Unlock()
+
+	handlerCtx, cancel := context.WithCancel(ctx)
+	failures := make(chan error, 1)
+
+	var workers sync.WaitGroup
+	workers.Add(len(c.handlers))
+	for _, handler := range c.handlers {
+		go func() {
+			defer workers.Done()
+			if err := handler(handlerCtx); err != nil {
+				select {
+				case failures <- err:
+				default:
+				}
+			}
+		}()
+	}
+
+	var runErr error
+	select {
+	case runErr = <-failures:
+	case <-ctx.Done():
+	}
+
+	// Closing done under mu prevents new senders from joining while Wait runs.
+	c.mu.Lock()
+	close(c.done)
+	c.mu.Unlock()
+	cancel()
+
+	workers.Wait()
+	c.senders.Wait()
+	for _, channel := range c.channels {
+		close(channel)
+	}
+	return runErr
 }
 
 // Send writes a value to the named channel or returns when the conveyer stops.
