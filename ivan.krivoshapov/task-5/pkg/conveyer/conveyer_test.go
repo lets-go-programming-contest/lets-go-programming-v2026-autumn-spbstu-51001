@@ -79,6 +79,58 @@ func TestHandlerErrorStopsConveyer(t *testing.T) {
 	}
 }
 
+func TestShutdownReleasesChannelClients(t *testing.T) {
+	pipeline := conveyer.New(0)
+	running := make(chan struct{})
+	pipeline.RegisterDecorator(func(ctx context.Context, _, _ chan string) error {
+		close(running)
+		<-ctx.Done()
+		return nil
+	}, "input", "output")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	finished := make(chan error, 1)
+	go func() { finished <- pipeline.Run(ctx) }()
+	select {
+	case <-running:
+	case <-ctx.Done():
+		t.Fatal("handler did not start")
+	}
+
+	sent := make(chan error, 8)
+	received := make(chan error, 8)
+	for i := 0; i < cap(sent); i++ {
+		go func() { sent <- pipeline.Send("input", "value") }()
+		go func() {
+			value, err := pipeline.Recv("output")
+			if err == nil && value != "undefined" {
+				t.Errorf("Recv after shutdown = %q; want undefined", value)
+			}
+			received <- err
+		}()
+	}
+
+	cancel()
+	if err := waitForRun(t, finished); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < cap(sent); i++ {
+		if err := waitForRun(t, sent); err == nil {
+			t.Error("Send succeeded on a channel with no receiver")
+		}
+		if err := waitForRun(t, received); err != nil {
+			t.Errorf("Recv after shutdown: %v", err)
+		}
+	}
+	if err := pipeline.Send("missing", "value"); err == nil || !strings.Contains(err.Error(), "chan not found") {
+		t.Errorf("Send for unknown channel = %v; want chan not found", err)
+	}
+	if _, err := pipeline.Recv("missing"); err == nil || !strings.Contains(err.Error(), "chan not found") {
+		t.Errorf("Recv for unknown channel = %v; want chan not found", err)
+	}
+}
+
 func waitForRun(t *testing.T, finished <-chan error) error {
 	t.Helper()
 	select {
