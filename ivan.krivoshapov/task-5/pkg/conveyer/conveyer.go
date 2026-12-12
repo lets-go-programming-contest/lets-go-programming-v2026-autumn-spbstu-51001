@@ -3,8 +3,11 @@ package conveyer
 
 import (
 	"context"
+	"fmt"
 	"sync"
 )
+
+const undefined = "undefined"
 
 // Conveyer stores channels and handlers for one run of the pipeline.
 type Conveyer struct {
@@ -88,4 +91,21 @@ func (c *Conveyer) channelsFor(ids []string) []chan string {
 		channels[i] = channel
 	}
 	return channels
+}
+
+// Recv reads an output value. It returns "undefined" after the channel is drained.
+func (c *Conveyer) Recv(output string) (string, error) {
+	c.mu.Lock()
+	channel, exists := c.channels[output]
+	c.mu.Unlock()
+
+	if !exists {
+		return "", fmt.Errorf("chan not found: %q", output)
+	}
+
+	value, open := <-channel
+	if !open {
+		return undefined, nil
+	}
+	return value, nil
 }
