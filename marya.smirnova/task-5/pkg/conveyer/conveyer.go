@@ -43,40 +43,48 @@ func New(size int) *Conveyer {
 
 	return &Conveyer{
 		size:     size,
+		mu:       sync.Mutex{},
 		channels: make(map[string]*channel),
+		handlers: nil,
+		started:  false,
 		done:     make(chan struct{}),
+		senders:  sync.WaitGroup{},
 	}
 }
 
 func (c *Conveyer) getOrCreate(name string) *channel {
-	if ch, ok := c.channels[name]; ok {
-		return ch
+	if existingChannel, exists := c.channels[name]; exists {
+		return existingChannel
 	}
 
-	ch := &channel{
-		ch: make(chan string, c.size),
+	newChannel := &channel{
+		ch:      make(chan string, c.size),
+		writers: 0,
+		once:    sync.Once{},
 	}
 
-	c.channels[name] = ch
-	return ch
+	c.channels[name] = newChannel
+
+	return newChannel
 }
 
 func (c *Conveyer) get(name string) (*channel, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	ch, ok := c.channels[name]
-	return ch, ok
+	foundChannel, exists := c.channels[name]
+
+	return foundChannel, exists
 }
 
-func raw(chs []*channel) []chan string {
-	res := make([]chan string, len(chs))
+func raw(channels []*channel) []chan string {
+	result := make([]chan string, len(channels))
 
-	for i, ch := range chs {
-		res[i] = ch.ch
+	for index, currentChannel := range channels {
+		result[index] = currentChannel.ch
 	}
 
-	return res
+	return result
 }
 
 type handler struct {
@@ -84,83 +92,83 @@ type handler struct {
 	outputs []*channel
 }
 
-func (c *Conveyer) add(outs []*channel, run func(ctx context.Context) error) {
-	for _, o := range outs {
-		o.writers++
+func (c *Conveyer) add(outputChannels []*channel, run func(ctx context.Context) error) {
+	for _, outputChannel := range outputChannels {
+		outputChannel.writers++
 	}
 
 	c.handlers = append(c.handlers, handler{
 		run:     run,
-		outputs: outs,
+		outputs: outputChannels,
 	})
 }
 
 func (c *Conveyer) RegisterDecorator(
-	fn func(ctx context.Context, input chan string, output chan string) error,
+	handlerFunc func(ctx context.Context, input chan string, output chan string) error,
 	input string,
 	output string,
 ) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	in, out := c.getOrCreate(input), c.getOrCreate(output)
+	inputChannel, outputChannel := c.getOrCreate(input), c.getOrCreate(output)
 
-	c.add([]*channel{out}, func(ctx context.Context) error {
-		return fn(ctx, in.ch, out.ch)
+	c.add([]*channel{outputChannel}, func(ctx context.Context) error {
+		return handlerFunc(ctx, inputChannel.ch, outputChannel.ch)
 	})
 }
 
 func (c *Conveyer) RegisterMultiplexer(
-	fn func(ctx context.Context, inputs []chan string, output chan string) error,
+	handlerFunc func(ctx context.Context, inputs []chan string, output chan string) error,
 	inputs []string,
 	output string,
 ) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	ins := make([]*channel, len(inputs))
+	inputChannels := make([]*channel, len(inputs))
 
-	for i, name := range inputs {
-		ins[i] = c.getOrCreate(name)
+	for index, name := range inputs {
+		inputChannels[index] = c.getOrCreate(name)
 	}
 
-	out := c.getOrCreate(output)
+	outputChannel := c.getOrCreate(output)
 
-	c.add([]*channel{out}, func(ctx context.Context) error {
-		return fn(ctx, raw(ins), out.ch)
+	c.add([]*channel{outputChannel}, func(ctx context.Context) error {
+		return handlerFunc(ctx, raw(inputChannels), outputChannel.ch)
 	})
 }
 
 func (c *Conveyer) RegisterSeparator(
-	fn func(ctx context.Context, input chan string, outputs []chan string) error,
+	handlerFunc func(ctx context.Context, input chan string, outputs []chan string) error,
 	input string,
 	outputs []string,
 ) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	in := c.getOrCreate(input)
+	inputChannel := c.getOrCreate(input)
 
-	outs := make([]*channel, len(outputs))
+	outputChannels := make([]*channel, len(outputs))
 
-	for i, name := range outputs {
-		outs[i] = c.getOrCreate(name)
+	for index, name := range outputs {
+		outputChannels[index] = c.getOrCreate(name)
 	}
 
-	c.add(outs, func(ctx context.Context) error {
-		return fn(ctx, in.ch, raw(outs))
+	c.add(outputChannels, func(ctx context.Context) error {
+		return handlerFunc(ctx, inputChannel.ch, raw(outputChannels))
 	})
 }
 
-func (c *Conveyer) finish(outs []*channel) {
+func (c *Conveyer) finish(outputChannels []*channel) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	for _, o := range outs {
-		o.writers--
+	for _, outputChannel := range outputChannels {
+		outputChannel.writers--
 
-		if o.writers == 0 {
-			o.close()
+		if outputChannel.writers == 0 {
+			outputChannel.close()
 		}
 	}
 }
@@ -181,30 +189,30 @@ func (c *Conveyer) Run(ctx context.Context) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	errCh := make(chan error, len(handlers))
+	errorChannel := make(chan error, len(handlers))
 
-	var wg sync.WaitGroup
+	var handlersWaitGroup sync.WaitGroup
 
-	for _, h := range handlers {
-		wg.Add(1)
+	for _, currentHandler := range handlers {
+		handlersWaitGroup.Add(1)
 
-		go func(h handler) {
-			defer wg.Done()
+		go func(currentHandler handler) {
+			defer handlersWaitGroup.Done()
 
-			err := h.run(ctx)
-			c.finish(h.outputs)
+			err := currentHandler.run(ctx)
+			c.finish(currentHandler.outputs)
 
 			if err != nil {
-				errCh <- err
+				errorChannel <- err
 			}
-		}(h)
+		}(currentHandler)
 	}
 
 	var result error
 
 	select {
 	case <-ctx.Done():
-	case result = <-errCh:
+	case result = <-errorChannel:
 	}
 
 	c.mu.Lock()
@@ -213,13 +221,13 @@ func (c *Conveyer) Run(ctx context.Context) error {
 
 	cancel()
 
-	wg.Wait()
+	handlersWaitGroup.Wait()
 	c.senders.Wait()
 
 	c.mu.Lock()
 
-	for _, ch := range c.channels {
-		ch.close()
+	for _, currentChannel := range c.channels {
+		currentChannel.close()
 	}
 
 	c.mu.Unlock()
@@ -230,16 +238,18 @@ func (c *Conveyer) Run(ctx context.Context) error {
 func (c *Conveyer) Send(input string, data string) error {
 	c.mu.Lock()
 
-	ch, ok := c.channels[input]
+	inputChannel, exists := c.channels[input]
 
-	if !ok {
+	if !exists {
 		c.mu.Unlock()
+
 		return ErrChanNotFound
 	}
 
 	select {
 	case <-c.done:
 		c.mu.Unlock()
+
 		return ErrChanClosed
 	default:
 		c.senders.Add(1)
@@ -250,7 +260,7 @@ func (c *Conveyer) Send(input string, data string) error {
 	defer c.senders.Done()
 
 	select {
-	case ch.ch <- data:
+	case inputChannel.ch <- data:
 		return nil
 	case <-c.done:
 		return ErrChanClosed
@@ -258,17 +268,17 @@ func (c *Conveyer) Send(input string, data string) error {
 }
 
 func (c *Conveyer) Recv(output string) (string, error) {
-	ch, ok := c.get(output)
+	outputChannel, exists := c.get(output)
 
-	if !ok {
+	if !exists {
 		return "", ErrChanNotFound
 	}
 
-	v, ok := <-ch.ch
+	value, opened := <-outputChannel.ch
 
-	if !ok {
+	if !opened {
 		return Undefined, nil
 	}
 
-	return v, nil
+	return value, nil
 }

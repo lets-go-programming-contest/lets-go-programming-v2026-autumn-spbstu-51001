@@ -19,99 +19,99 @@ var (
 	ErrNoOutputs       = errors.New("separator requires at least one output channel")
 )
 
-func send(ctx context.Context, ch chan string, v string) bool {
+func send(ctx context.Context, outputChannel chan string, value string) bool {
 	select {
-	case ch <- v:
+	case outputChannel <- value:
 		return true
 	case <-ctx.Done():
 		return false
 	}
 }
 
-func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan string) error {
+func PrefixDecoratorFunc(ctx context.Context, inputChannel chan string, outputChannel chan string) error {
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 
-		case v, ok := <-input:
-			if !ok {
+		case value, opened := <-inputChannel:
+			if !opened {
 				return nil
 			}
 
-			if strings.Contains(v, noDecoratorSubstring) {
+			if strings.Contains(value, noDecoratorSubstring) {
 				return ErrCantBeDecorated
 			}
 
-			if !strings.HasPrefix(v, decoratorPrefix) {
-				v = decoratorPrefix + v
+			if !strings.HasPrefix(value, decoratorPrefix) {
+				value = decoratorPrefix + value
 			}
 
-			if !send(ctx, output, v) {
+			if !send(ctx, outputChannel, value) {
 				return nil
 			}
 		}
 	}
 }
 
-func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string) error {
-	if len(outputs) == 0 {
+func SeparatorFunc(ctx context.Context, inputChannel chan string, outputChannels []chan string) error {
+	if len(outputChannels) == 0 {
 		return ErrNoOutputs
 	}
 
-	for i := 0; ; i++ {
+	for index := 0; ; index++ {
 		select {
 		case <-ctx.Done():
 			return nil
 
-		case v, ok := <-input:
-			if !ok {
+		case value, opened := <-inputChannel:
+			if !opened {
 				return nil
 			}
 
-			if !send(ctx, outputs[i%len(outputs)], v) {
+			if !send(ctx, outputChannels[index%len(outputChannels)], value) {
 				return nil
 			}
 		}
 	}
 }
 
-func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan string) error {
-	if len(inputs) == 0 {
+func MultiplexerFunc(ctx context.Context, inputChannels []chan string, outputChannel chan string) error {
+	if len(inputChannels) == 0 {
 		return ErrNoInputs
 	}
 
-	var wg sync.WaitGroup
+	var waitGroup sync.WaitGroup
 
-	for _, in := range inputs {
-		wg.Add(1)
+	for _, inputChannel := range inputChannels {
+		waitGroup.Add(1)
 
-		go func(in chan string) {
-			defer wg.Done()
+		go func(inputChannel chan string) {
+			defer waitGroup.Done()
 
 			for {
 				select {
 				case <-ctx.Done():
 					return
 
-				case v, ok := <-in:
-					if !ok {
+				case value, opened := <-inputChannel:
+					if !opened {
 						return
 					}
 
-					if strings.Contains(v, noMultiplexerSubstring) {
+					if strings.Contains(value, noMultiplexerSubstring) {
 						continue
 					}
 
-					if !send(ctx, output, v) {
+					if !send(ctx, outputChannel, value) {
 						return
 					}
 				}
 			}
-		}(in)
+		}(inputChannel)
 	}
 
-	wg.Wait()
+	waitGroup.Wait()
 
 	return nil
 }
