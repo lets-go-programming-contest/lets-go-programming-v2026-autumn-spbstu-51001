@@ -2,6 +2,7 @@ package conveyer
 
 import (
 	"context"
+	"errors"
 	"sync"
 )
 
@@ -81,4 +82,53 @@ func (conv *Conveyer) RegisterSeparator(handler separatorFunc, input string, out
 	conv.handlers = append(conv.handlers, func(ctx context.Context) error {
 		return handler(ctx, inputChan, outputChans)
 	})
+}
+
+func (conv *Conveyer) Run(ctx context.Context) error {
+	conv.mutex.RLock()
+	handlers := conv.handlers
+	conv.mutex.RUnlock()
+
+	defer conv.stop()
+
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	var (
+		waitGroup sync.WaitGroup
+		once      sync.Once
+		firstErr  error
+	)
+
+	for _, handler := range handlers {
+		waitGroup.Add(1)
+
+		go func(handler func(ctx context.Context) error) {
+			defer waitGroup.Done()
+
+			err := handler(runCtx)
+			if err == nil || errors.Is(err, runCtx.Err()) {
+				return
+			}
+
+			once.Do(func() {
+				firstErr = err
+
+				cancel()
+			})
+		}(handler)
+	}
+
+	waitGroup.Wait()
+
+	return firstErr
+}
+
+func (conv *Conveyer) stop() {
+	conv.mutex.RLock()
+	defer conv.mutex.RUnlock()
+
+	for _, channel := range conv.channels {
+		close(channel)
+	}
 }
