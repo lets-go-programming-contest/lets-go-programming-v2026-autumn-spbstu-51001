@@ -2,6 +2,7 @@ package conveyer_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,6 +41,41 @@ func TestDecorateAndSeparate(t *testing.T) {
 	cancel()
 	if err := waitForRun(t, finished); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestHandlerErrorStopsConveyer(t *testing.T) {
+	pipeline := conveyer.New(1)
+	pipeline.RegisterDecorator(handlers.PrefixDecoratorFunc, "input", "output")
+	stopped := make(chan struct{})
+	pipeline.RegisterDecorator(func(ctx context.Context, _, output chan string) error {
+		output <- "buffered"
+		<-ctx.Done()
+		close(stopped)
+		return nil
+	}, "sibling-input", "sibling-output")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	finished := make(chan error, 1)
+	go func() { finished <- pipeline.Run(ctx) }()
+
+	if err := pipeline.Send("input", "found no decorator in this string"); err != nil {
+		t.Fatal(err)
+	}
+	if err := waitForRun(t, finished); err == nil || !strings.Contains(err.Error(), "can’t be decorated") {
+		t.Fatalf("Run() = %v; want can’t be decorated", err)
+	}
+	select {
+	case <-stopped:
+	default:
+		t.Fatal("the sibling handler was still running when Run returned")
+	}
+	for _, want := range []string{"buffered", "undefined"} {
+		got, err := pipeline.Recv("sibling-output")
+		if got != want || err != nil {
+			t.Fatalf("Recv after shutdown = %q, %v; want %q", got, err, want)
+		}
 	}
 }
 
