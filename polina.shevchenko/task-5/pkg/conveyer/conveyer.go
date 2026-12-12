@@ -6,6 +6,13 @@ import (
 	"sync"
 )
 
+const undefined = "undefined"
+
+var (
+	ErrChanNotFound   = errors.New("chan not found")
+	ErrConveyerClosed = errors.New("conveyer is closed")
+)
+
 type (
 	decoratorFunc   = func(ctx context.Context, input chan string, output chan string) error
 	multiplexerFunc = func(ctx context.Context, inputs []chan string, output chan string) error
@@ -17,14 +24,21 @@ type Conveyer struct {
 	mutex    sync.RWMutex
 	channels map[string]chan string
 	handlers []func(ctx context.Context) error
+
+	done      chan struct{}
+	sendMutex sync.RWMutex
+	closeOnce sync.Once
 }
 
 func New(size int) *Conveyer {
 	return &Conveyer{
-		size:     size,
-		mutex:    sync.RWMutex{},
-		channels: make(map[string]chan string),
-		handlers: nil,
+		size:      size,
+		mutex:     sync.RWMutex{},
+		channels:  make(map[string]chan string),
+		handlers:  nil,
+		done:      make(chan struct{}),
+		sendMutex: sync.RWMutex{},
+		closeOnce: sync.Once{},
 	}
 }
 
@@ -46,6 +60,18 @@ func (conv *Conveyer) getOrCreateChans(names []string) []chan string {
 	}
 
 	return channels
+}
+
+func (conv *Conveyer) getChan(name string) (chan string, error) {
+	conv.mutex.RLock()
+	defer conv.mutex.RUnlock()
+
+	channel, ok := conv.channels[name]
+	if !ok {
+		return nil, ErrChanNotFound
+	}
+
+	return channel, nil
 }
 
 func (conv *Conveyer) RegisterDecorator(handler decoratorFunc, input string, output string) {
@@ -125,10 +151,56 @@ func (conv *Conveyer) Run(ctx context.Context) error {
 }
 
 func (conv *Conveyer) stop() {
+	conv.closeOnce.Do(conv.closeAll)
+}
+
+func (conv *Conveyer) closeAll() {
+	close(conv.done)
+
+	conv.sendMutex.Lock()
+	defer conv.sendMutex.Unlock()
+
 	conv.mutex.RLock()
 	defer conv.mutex.RUnlock()
 
 	for _, channel := range conv.channels {
 		close(channel)
 	}
+}
+
+func (conv *Conveyer) Send(input string, data string) error {
+	channel, err := conv.getChan(input)
+	if err != nil {
+		return err
+	}
+
+	conv.sendMutex.RLock()
+	defer conv.sendMutex.RUnlock()
+
+	select {
+	case <-conv.done:
+		return ErrConveyerClosed
+	default:
+	}
+
+	select {
+	case channel <- data:
+		return nil
+	case <-conv.done:
+		return ErrConveyerClosed
+	}
+}
+
+func (conv *Conveyer) Recv(output string) (string, error) {
+	channel, err := conv.getChan(output)
+	if err != nil {
+		return "", err
+	}
+
+	data, ok := <-channel
+	if !ok {
+		return undefined, nil
+	}
+
+	return data, nil
 }
