@@ -1,4 +1,3 @@
-// Package handlers provides string handlers for conveyer stages.
 package handlers
 
 import (
@@ -9,7 +8,8 @@ import (
 
 const decoratedPrefix = "decorated: "
 
-// PrefixDecoratorFunc adds a prefix to strings that have not been decorated.
+var errCannotDecorate = errors.New("can't be decorated")
+
 func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan string) error {
 	for ctx.Err() == nil {
 		var value string
@@ -20,12 +20,14 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 			if !open {
 				return nil
 			}
+
 			value = data
 		}
 
 		if strings.Contains(value, "no decorator") {
-			return errors.New("can’t be decorated")
+			return errCannotDecorate
 		}
+
 		if !strings.HasPrefix(value, decoratedPrefix) {
 			value = decoratedPrefix + value
 		}
@@ -36,5 +38,6 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 		case output <- value:
 		}
 	}
+
 	return nil
 }
