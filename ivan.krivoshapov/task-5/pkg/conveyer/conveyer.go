@@ -3,11 +3,14 @@ package conveyer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 )
 
 const undefined = "undefined"
+
+var errStopped = errors.New("conveyer stopped")
 
 // Conveyer stores channels and handlers for one run of the pipeline.
 type Conveyer struct {
@@ -16,6 +19,8 @@ type Conveyer struct {
 	channels map[string]chan string
 	handlers []func(context.Context) error
 	started  bool
+	done     chan struct{}
+	senders  sync.WaitGroup
 }
 
 // New creates a conveyer with the given capacity for each data channel.
@@ -23,6 +28,7 @@ func New(size int) *Conveyer {
 	return &Conveyer{
 		size:     size,
 		channels: make(map[string]chan string),
+		done:     make(chan struct{}),
 	}
 }
 
@@ -91,6 +97,33 @@ func (c *Conveyer) channelsFor(ids []string) []chan string {
 		channels[i] = channel
 	}
 	return channels
+}
+
+// Send writes a value to the named channel or returns when the conveyer stops.
+func (c *Conveyer) Send(input string, data string) error {
+	c.mu.Lock()
+	channel, exists := c.channels[input]
+	if !exists {
+		c.mu.Unlock()
+		return fmt.Errorf("chan not found: %q", input)
+	}
+
+	select {
+	case <-c.done:
+		c.mu.Unlock()
+		return errStopped
+	default:
+		c.senders.Add(1)
+	}
+	c.mu.Unlock()
+	defer c.senders.Done()
+
+	select {
+	case channel <- data:
+		return nil
+	case <-c.done:
+		return errStopped
+	}
 }
 
 // Recv reads an output value. It returns "undefined" after the channel is drained.
