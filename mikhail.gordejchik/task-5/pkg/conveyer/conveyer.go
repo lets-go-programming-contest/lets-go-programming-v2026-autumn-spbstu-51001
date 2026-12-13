@@ -9,8 +9,12 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
+const undefinedData = "undefined"
+
 var (
+	errChanNotFound   = errors.New("chan not found")
 	errAlreadyStarted = errors.New("conveyer already started")
+	errStopped        = errors.New("conveyer stopped")
 )
 
 type Conveyer struct {
@@ -153,4 +157,45 @@ func (c *Conveyer) stop() {
 	for _, channel := range c.channels {
 		close(channel)
 	}
+}
+
+func (c *Conveyer) Send(input string, data string) error {
+	// The read lock is held while sending, so the channel can't be closed at this moment.
+	c.mutex.RLock()
+	defer c.mutex.RUnlock()
+
+	channel, ok := c.channels[input]
+	if !ok {
+		return fmt.Errorf("%w: %s", errChanNotFound, input)
+	}
+
+	select {
+	case <-c.done:
+		return errStopped
+	default:
+	}
+
+	select {
+	case <-c.done:
+		return errStopped
+	case channel <- data:
+		return nil
+	}
+}
+
+func (c *Conveyer) Recv(output string) (string, error) {
+	c.mutex.RLock()
+	channel, exists := c.channels[output]
+	c.mutex.RUnlock()
+
+	if !exists {
+		return "", fmt.Errorf("%w: %s", errChanNotFound, output)
+	}
+
+	data, ok := <-channel
+	if !ok {
+		return undefinedData, nil
+	}
+
+	return data, nil
 }
