@@ -31,6 +31,10 @@ type Conveyer struct {
 }
 
 func New(size int) *Conveyer {
+	if size < 0 {
+		size = 0
+	}
+
 	return &Conveyer{
 		size:      size,
 		mutex:     sync.RWMutex{},
