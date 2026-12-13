@@ -2,6 +2,7 @@ package conveyer
 
 import (
 	"context"
+	"errors"
 	"sync"
 )
 
@@ -96,4 +97,42 @@ func (c *Conveyer) RegisterSeparator(
 	c.addHandler(func(ctx context.Context) error {
 		return handlerFunc(ctx, inChan, outChans)
 	})
+}
+
+var (
+	ErrChanNotFound = errors.New("chan not found")
+	ErrChanClosed   = errors.New("chan closed")
+)
+
+const undefined = "undefined"
+
+func (c *Conveyer) Send(input string, data string) (err error) {
+	channel, ok := c.lookup(input)
+	if !ok {
+		return ErrChanNotFound
+	}
+
+	defer func() {
+		if recover() != nil {
+			err = ErrChanClosed
+		}
+	}()
+
+	channel <- data
+
+	return nil
+}
+
+func (c *Conveyer) Recv(output string) (string, error) {
+	channel, found := c.lookup(output)
+	if !found {
+		return "", ErrChanNotFound
+	}
+
+	data, opened := <-channel
+	if !opened {
+		return undefined, nil
+	}
+
+	return data, nil
 }
