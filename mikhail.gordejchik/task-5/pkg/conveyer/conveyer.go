@@ -2,7 +2,15 @@ package conveyer
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"sync"
+
+	"golang.org/x/sync/errgroup"
+)
+
+var (
+	errAlreadyStarted = errors.New("conveyer already started")
 )
 
 type Conveyer struct {
@@ -10,6 +18,8 @@ type Conveyer struct {
 	mutex    sync.RWMutex
 	channels map[string]chan string
 	handlers []func(ctx context.Context) error
+	started  bool
+	done     chan struct{}
 }
 
 func New(size int) *Conveyer {
@@ -18,6 +28,8 @@ func New(size int) *Conveyer {
 		mutex:    sync.RWMutex{},
 		channels: make(map[string]chan string),
 		handlers: nil,
+		started:  false,
+		done:     make(chan struct{}),
 	}
 }
 
@@ -86,4 +98,59 @@ func (c *Conveyer) getOrCreateChans(names []string) []chan string {
 	}
 
 	return channels
+}
+
+func (c *Conveyer) Run(ctx context.Context) error {
+	handlers, err := c.start()
+	if err != nil {
+		return err
+	}
+
+	defer c.stop()
+
+	group, groupCtx := errgroup.WithContext(ctx)
+
+	for _, handler := range handlers {
+		group.Go(func() error {
+			return handler(groupCtx)
+		})
+	}
+
+	// Keep the conveyer running until cancellation or an error, even if all handlers are finished.
+	group.Go(func() error {
+		<-groupCtx.Done()
+
+		return nil
+	})
+
+	if err := group.Wait(); err != nil {
+		return fmt.Errorf("run handlers: %w", err)
+	}
+
+	return nil
+}
+
+func (c *Conveyer) start() ([]func(ctx context.Context) error, error) {
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+
+	if c.started {
+		return nil, errAlreadyStarted
+	}
+
+	c.started = true
+
+	return c.handlers, nil
+}
+
+func (c *Conveyer) stop() {
+	// Unblock pending Send calls first: they hold the read lock.
+	close(c.done)
+
+	c.mutex.Lock()
+	defer c.mutex.Unlock()
+
+	for _, channel := range c.channels {
+		close(channel)
+	}
 }
