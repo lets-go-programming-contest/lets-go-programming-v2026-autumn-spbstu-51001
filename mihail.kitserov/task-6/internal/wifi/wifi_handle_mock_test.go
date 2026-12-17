@@ -50,6 +50,8 @@ func (handle *MockWiFiHandle) Interfaces() ([]*wifilib.Interface, error) {
 }
 
 func NewMockWiFiHandle(t *testing.T) *MockWiFiHandle {
+	t.Helper()
+
 	handle := &MockWiFiHandle{}
 	handle.Mock.Test(t)
 
