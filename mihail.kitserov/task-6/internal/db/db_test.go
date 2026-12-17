@@ -10,9 +10,13 @@ import (
 	"github.com/Kreniker/task-6/internal/db"
 )
 
+var (
+	errQueryFailure = errors.New("query failed")
+	errRowFailure   = errors.New("row failed")
+)
+
 func TestNamesQueries(t *testing.T) {
-	queryFailure := errors.New("query failed")
-	rowFailure := errors.New("row failed")
+	t.Parallel()
 
 	methods := []struct {
 		name  string
@@ -25,6 +29,8 @@ func TestNamesQueries(t *testing.T) {
 
 	for _, method := range methods {
 		t.Run(method.name, func(t *testing.T) {
+			t.Parallel()
+
 			tests := []struct {
 				name      string
 				expect    func(*sqlmock.ExpectedQuery)
@@ -48,10 +54,10 @@ func TestNamesQueries(t *testing.T) {
 				{
 					name: "query error",
 					expect: func(query *sqlmock.ExpectedQuery) {
-						query.WillReturnError(queryFailure)
+						query.WillReturnError(errQueryFailure)
 					},
 					errorText: "db query:",
-					cause:     queryFailure,
+					cause:     errQueryFailure,
 				},
 				{
 					name: "scan error",
@@ -63,16 +69,18 @@ func TestNamesQueries(t *testing.T) {
 				{
 					name: "iteration error",
 					expect: func(query *sqlmock.ExpectedQuery) {
-						rows := sqlmock.NewRows([]string{"name"}).AddRow("Anna").AddRow("Boris").RowError(1, rowFailure)
+						rows := sqlmock.NewRows([]string{"name"}).AddRow("Anna").AddRow("Boris").RowError(1, errRowFailure)
 						query.WillReturnRows(rows).RowsWillBeClosed()
 					},
 					errorText: "rows error:",
-					cause:     rowFailure,
+					cause:     errRowFailure,
 				},
 			}
 
 			for _, testCase := range tests {
 				t.Run(testCase.name, func(t *testing.T) {
+					t.Parallel()
+
 					connection, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
 					require.NoError(t, err)
 					t.Cleanup(func() {
@@ -87,6 +95,7 @@ func TestNamesQueries(t *testing.T) {
 					if testCase.errorText != "" {
 						require.ErrorContains(t, err, testCase.errorText)
 						require.Nil(t, names)
+
 						if testCase.cause != nil {
 							require.ErrorIs(t, err, testCase.cause)
 						}

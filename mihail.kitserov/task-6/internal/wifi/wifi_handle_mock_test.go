@@ -1,51 +1,59 @@
-package wifi
+package wifi_test
 
 import (
-	mdlayherwifi "github.com/mdlayher/wifi"
-	mock "github.com/stretchr/testify/mock"
+	"fmt"
+	"testing"
+
+	wifilib "github.com/mdlayher/wifi"
+	"github.com/stretchr/testify/mock"
 )
 
 type MockWiFiHandle struct {
 	mock.Mock
 }
 
-func (_m *MockWiFiHandle) Interfaces() ([]*mdlayherwifi.Interface, error) {
-	ret := _m.Called()
-
-	if len(ret) == 0 {
+func (handle *MockWiFiHandle) Interfaces() ([]*wifilib.Interface, error) {
+	returns := handle.Called()
+	if len(returns) == 0 {
 		panic("no return value specified for Interfaces")
 	}
 
-	var r0 []*mdlayherwifi.Interface
-	var r1 error
-	if rf, ok := ret.Get(0).(func() ([]*mdlayherwifi.Interface, error)); ok {
-		return rf()
-	}
-	if rf, ok := ret.Get(0).(func() []*mdlayherwifi.Interface); ok {
-		r0 = rf()
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).([]*mdlayherwifi.Interface)
-		}
+	if callback, ok := returns.Get(0).(func() ([]*wifilib.Interface, error)); ok {
+		return callback()
 	}
 
-	if rf, ok := ret.Get(1).(func() error); ok {
-		r1 = rf()
-	} else {
-		r1 = ret.Error(1)
+	var interfaces []*wifilib.Interface
+
+	switch value := returns.Get(0).(type) {
+	case func() []*wifilib.Interface:
+		interfaces = value()
+	case []*wifilib.Interface:
+		interfaces = value
+	case nil:
+	default:
+		panic(fmt.Sprintf("unexpected Interfaces return type: %T", value))
 	}
 
-	return r0, r1
+	var err error
+
+	if callback, ok := returns.Get(1).(func() error); ok {
+		err = callback()
+	} else {
+		err = returns.Error(1)
+	}
+
+	if err != nil {
+		return interfaces, fmt.Errorf("mock Interfaces: %w", err)
+	}
+
+	return interfaces, nil
 }
 
-func NewMockWiFiHandle(t interface {
-	mock.TestingT
-	Cleanup(func())
-}) *MockWiFiHandle {
-	mock := &MockWiFiHandle{}
-	mock.Mock.Test(t)
+func NewMockWiFiHandle(t *testing.T) *MockWiFiHandle {
+	handle := &MockWiFiHandle{}
+	handle.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() { handle.AssertExpectations(t) })
 
-	return mock
+	return handle
 }
