@@ -29,9 +29,8 @@ func newMock(t *testing.T) *mockDB {
 	)
 	require.NoError(t, err)
 
-	mock.ExpectClose()
-
 	t.Cleanup(func() {
+		mock.ExpectClose()
 		require.NoError(t, database.Close())
 		require.NoError(t, mock.ExpectationsWereMet())
 	})
