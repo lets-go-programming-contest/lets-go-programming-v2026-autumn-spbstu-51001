@@ -44,12 +44,12 @@ func newMock(t *testing.T) *mockDB {
 func TestGetNames(t *testing.T) {
 	t.Parallel()
 
-	handle := newMock(t)
+	dbMock := newMock(t)
 
-	handle.mock.ExpectQuery("SELECT name FROM users").
+	dbMock.mock.ExpectQuery("SELECT name FROM users").
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("Ada").AddRow("Grace"))
 
-	names, err := db.New(handle.database).GetNames()
+	names, err := db.New(dbMock.database).GetNames()
 
 	require.NoError(t, err)
 	require.Equal(t, []string{"Ada", "Grace"}, names)
@@ -58,72 +58,104 @@ func TestGetNames(t *testing.T) {
 func TestGetUniqueNames(t *testing.T) {
 	t.Parallel()
 
-	handle := newMock(t)
+	dbMock := newMock(t)
 
-	handle.mock.ExpectQuery("SELECT DISTINCT name FROM users").
+	dbMock.mock.ExpectQuery("SELECT DISTINCT name FROM users").
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("Ada").AddRow("Grace"))
 
-	names, err := db.New(handle.database).GetUniqueNames()
+	names, err := db.New(dbMock.database).GetUniqueNames()
 
 	require.NoError(t, err)
 	require.Equal(t, []string{"Ada", "Grace"}, names)
 }
 
-func TestGetNamesQueryError(t *testing.T) {
+func TestNamesError(t *testing.T) {
 	t.Parallel()
 
-	handle := newMock(t)
+	dbMock := newMock(t)
 
-	handle.mock.ExpectQuery("SELECT name FROM users").
+	dbMock.mock.ExpectQuery("SELECT name FROM users").
 		WillReturnError(errQuery)
 
-	names, err := db.New(handle.database).GetNames()
+	names, err := db.New(dbMock.database).GetNames()
 
 	require.ErrorIs(t, err, errQuery)
 	require.Nil(t, names)
 }
 
-func TestGetUniqueNamesQueryError(t *testing.T) {
+func TestUniqueNamesError(t *testing.T) {
 	t.Parallel()
 
-	handle := newMock(t)
+	dbMock := newMock(t)
 
-	handle.mock.ExpectQuery("SELECT DISTINCT name FROM users").
+	dbMock.mock.ExpectQuery("SELECT DISTINCT name FROM users").
 		WillReturnError(errQuery)
 
-	names, err := db.New(handle.database).GetUniqueNames()
+	names, err := db.New(dbMock.database).GetUniqueNames()
 
 	require.ErrorIs(t, err, errQuery)
 	require.Nil(t, names)
 }
 
-func TestGetNamesScanFailure(t *testing.T) {
+func TestNamesScanError(t *testing.T) {
 	t.Parallel()
 
-	handle := newMock(t)
+	dbMock := newMock(t)
 
-	handle.mock.ExpectQuery("SELECT name FROM users").
+	dbMock.mock.ExpectQuery("SELECT name FROM users").
 		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow(nil))
 
-	names, err := db.New(handle.database).GetNames()
+	names, err := db.New(dbMock.database).GetNames()
 
 	require.ErrorContains(t, err, "rows scanning")
 	require.Nil(t, names)
 }
 
-func TestGetNamesRowError(t *testing.T) {
+func TestNamesRowError(t *testing.T) {
 	t.Parallel()
 
-	handle := newMock(t)
+	dbMock := newMock(t)
 
-	handle.mock.ExpectQuery("SELECT name FROM users").
+	dbMock.mock.ExpectQuery("SELECT name FROM users").
 		WillReturnRows(
 			sqlmock.NewRows([]string{"name"}).
 				AddRow("Ada").
 				RowError(0, errRow),
 		)
 
-	names, err := db.New(handle.database).GetNames()
+	names, err := db.New(dbMock.database).GetNames()
+
+	require.ErrorIs(t, err, errRow)
+	require.Nil(t, names)
+}
+
+func TestUniqueNamesScanError(t *testing.T) {
+	t.Parallel()
+
+	dbMock := newMock(t)
+
+	dbMock.mock.ExpectQuery("SELECT DISTINCT name FROM users").
+		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow(nil))
+
+	names, err := db.New(dbMock.database).GetUniqueNames()
+
+	require.ErrorContains(t, err, "rows scanning")
+	require.Nil(t, names)
+}
+
+func TestUniqueNamesRowError(t *testing.T) {
+	t.Parallel()
+
+	dbMock := newMock(t)
+
+	dbMock.mock.ExpectQuery("SELECT DISTINCT name FROM users").
+		WillReturnRows(
+			sqlmock.NewRows([]string{"name"}).
+				AddRow("Ada").
+				RowError(0, errRow),
+		)
+
+	names, err := db.New(dbMock.database).GetUniqueNames()
 
 	require.ErrorIs(t, err, errRow)
 	require.Nil(t, names)
