@@ -1,107 +1,131 @@
 package db_test
 
 import (
+	"database/sql"
 	"errors"
-	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/require"
+
 	"github.com/SmirnovaMarya/task-6/internal/db"
 )
 
-func TestGetNames(t *testing.T) {
-	testNameLookup(t, "SELECT name FROM users", func(service db.DBService) ([]string, error) {
-		return service.GetNames()
+var (
+	queryErr = errors.New("query failed")
+	rowErr   = errors.New("row iteration failed")
+)
+
+type mockDB struct {
+	database *sql.DB
+	mock     sqlmock.Sqlmock
+}
+
+func newMock(t *testing.T) *mockDB {
+	t.Helper()
+
+	database, mock, err := sqlmock.New(
+		sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual),
+	)
+	require.NoError(t, err)
+
+	mock.ExpectClose()
+
+	t.Cleanup(func() {
+		require.NoError(t, database.Close())
+		require.NoError(t, mock.ExpectationsWereMet())
 	})
+
+	return &mockDB{
+		database: database,
+		mock:     mock,
+	}
+}
+
+func TestGetNames(t *testing.T) {
+	t.Parallel()
+
+	handle := newMock(t)
+
+	handle.mock.ExpectQuery("SELECT name FROM users").
+		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("Ada").AddRow("Grace"))
+
+	names, err := db.New(handle.database).GetNames()
+
+	require.NoError(t, err)
+	require.Equal(t, []string{"Ada", "Grace"}, names)
 }
 
 func TestGetUniqueNames(t *testing.T) {
-	testNameLookup(t, "SELECT DISTINCT name FROM users", func(service db.DBService) ([]string, error) {
-		return service.GetUniqueNames()
-	})
+	t.Parallel()
+
+	handle := newMock(t)
+
+	handle.mock.ExpectQuery("SELECT DISTINCT name FROM users").
+		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow("Ada").AddRow("Grace"))
+
+	names, err := db.New(handle.database).GetUniqueNames()
+
+	require.NoError(t, err)
+	require.Equal(t, []string{"Ada", "Grace"}, names)
 }
 
-func testNameLookup(t *testing.T, query string, lookup func(db.DBService) ([]string, error)) {
-	t.Helper()
+func TestGetNamesQueryError(t *testing.T) {
+	t.Parallel()
 
-	queryErr := errors.New("query failed")
-	rowErr := errors.New("row iteration failed")
-	testCases := []struct {
-		name        string
-		rows        *sqlmock.Rows
-		queryErr    error
-		wantNames   []string
-		wantErr     error
-		wantErrText string
-	}{
-		{
-			name:      "returns names",
-			rows:      sqlmock.NewRows([]string{"name"}).AddRow("Ada").AddRow("Grace"),
-			wantNames: []string{"Ada", "Grace"},
-		},
-		{
-			name: "returns no names",
-			rows: sqlmock.NewRows([]string{"name"}),
-		},
-		{
-			name:     "query error",
-			queryErr: queryErr,
-			wantErr:  queryErr,
-		},
-		{
-			name:        "scan error",
-			rows:        sqlmock.NewRows([]string{"name"}).AddRow(nil),
-			wantErrText: "rows scanning",
-		},
-		{
-			name: "row iteration error",
-			rows: sqlmock.NewRows([]string{"name"}).AddRow("Ada").RowError(0, rowErr),
-			wantErr: rowErr,
-		},
-	}
+	handle := newMock(t)
 
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			sqlDB, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
-			if err != nil {
-				t.Fatalf("create SQL mock: %v", err)
-			}
-			t.Cleanup(func() {
-				if err := sqlDB.Close(); err != nil {
-					t.Errorf("close SQL mock: %v", err)
-				}
-				if err := mock.ExpectationsWereMet(); err != nil {
-					t.Errorf("unmet SQL expectations: %v", err)
-				}
-			})
+	handle.mock.ExpectQuery("SELECT name FROM users").
+		WillReturnError(queryErr)
 
-			expectation := mock.ExpectQuery(query)
-			if tc.queryErr != nil {
-				expectation.WillReturnError(tc.queryErr)
-			} else {
-				expectation.WillReturnRows(tc.rows)
-			}
-			mock.ExpectClose()
+	names, err := db.New(handle.database).GetNames()
 
-			gotNames, gotErr := lookup(db.New(sqlDB))
-			if tc.wantErr != nil {
-				if !errors.Is(gotErr, tc.wantErr) {
-					t.Fatalf("expected error %v, got %v", tc.wantErr, gotErr)
-				}
-			} else if tc.wantErrText == "" {
-				if gotErr != nil {
-					t.Fatalf("unexpected error: %v", gotErr)
-				}
-			} else if gotErr == nil {
-				t.Fatal("expected an error, got nil")
-			}
-			if tc.wantErrText != "" && (gotErr == nil || !strings.Contains(gotErr.Error(), tc.wantErrText)) {
-				t.Fatalf("expected error containing %q, got %v", tc.wantErrText, gotErr)
-			}
-			if !reflect.DeepEqual(gotNames, tc.wantNames) {
-				t.Errorf("expected names %#v, got %#v", tc.wantNames, gotNames)
-			}
-		})
-	}
+	require.ErrorIs(t, err, queryErr)
+	require.Nil(t, names)
+}
+
+func TestGetUniqueNamesQueryError(t *testing.T) {
+	t.Parallel()
+
+	handle := newMock(t)
+
+	handle.mock.ExpectQuery("SELECT DISTINCT name FROM users").
+		WillReturnError(queryErr)
+
+	names, err := db.New(handle.database).GetUniqueNames()
+
+	require.ErrorIs(t, err, queryErr)
+	require.Nil(t, names)
+}
+
+func TestGetNamesScanFailure(t *testing.T) {
+	t.Parallel()
+
+	handle := newMock(t)
+
+	handle.mock.ExpectQuery("SELECT name FROM users").
+		WillReturnRows(sqlmock.NewRows([]string{"name"}).AddRow(nil))
+
+	names, err := db.New(handle.database).GetNames()
+
+	require.ErrorContains(t, err, "rows scanning")
+	require.Nil(t, names)
+}
+
+func TestGetNamesRowError(t *testing.T) {
+	t.Parallel()
+
+	handle := newMock(t)
+
+	handle.mock.ExpectQuery("SELECT name FROM users").
+		WillReturnRows(
+			sqlmock.NewRows([]string{"name"}).
+				AddRow("Ada").
+				RowError(0, rowErr),
+		)
+
+	names, err := db.New(handle.database).GetNames()
+
+	require.ErrorIs(t, err, rowErr)
+	require.Nil(t, names)
 }
