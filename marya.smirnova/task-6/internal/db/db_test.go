@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	queryErr = errors.New("query failed")
-	rowErr   = errors.New("row iteration failed")
+	errQuery = errors.New("query failed")
+	errRow   = errors.New("row iteration failed")
 )
 
 type mockDB struct {
@@ -75,11 +75,11 @@ func TestGetNamesQueryError(t *testing.T) {
 	handle := newMock(t)
 
 	handle.mock.ExpectQuery("SELECT name FROM users").
-		WillReturnError(queryErr)
+		WillReturnError(errQuery)
 
 	names, err := db.New(handle.database).GetNames()
 
-	require.ErrorIs(t, err, queryErr)
+	require.ErrorIs(t, err, errQuery)
 	require.Nil(t, names)
 }
 
@@ -89,11 +89,11 @@ func TestGetUniqueNamesQueryError(t *testing.T) {
 	handle := newMock(t)
 
 	handle.mock.ExpectQuery("SELECT DISTINCT name FROM users").
-		WillReturnError(queryErr)
+		WillReturnError(errQuery)
 
 	names, err := db.New(handle.database).GetUniqueNames()
 
-	require.ErrorIs(t, err, queryErr)
+	require.ErrorIs(t, err, errQuery)
 	require.Nil(t, names)
 }
 
@@ -120,11 +120,11 @@ func TestGetNamesRowError(t *testing.T) {
 		WillReturnRows(
 			sqlmock.NewRows([]string{"name"}).
 				AddRow("Ada").
-				RowError(0, rowErr),
+				RowError(0, errRow),
 		)
 
 	names, err := db.New(handle.database).GetNames()
 
-	require.ErrorIs(t, err, rowErr)
+	require.ErrorIs(t, err, errRow)
 	require.Nil(t, names)
 }

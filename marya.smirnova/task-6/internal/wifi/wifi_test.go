@@ -11,7 +11,7 @@ import (
 	mdwifi "github.com/mdlayher/wifi"
 )
 
-var sourceErr = errors.New("interfaces unavailable")
+var errSource = errors.New("interfaces unavailable")
 
 type mockWiFi struct {
 	interfaces []*mdwifi.Interface
@@ -21,6 +21,7 @@ type mockWiFi struct {
 
 func (mock *mockWiFi) Interfaces() ([]*mdwifi.Interface, error) {
 	mock.calls++
+
 	return mock.interfaces, mock.err
 }
 
@@ -67,11 +68,11 @@ func TestGetAddressesEmpty(t *testing.T) {
 func TestGetAddressesInterfacesError(t *testing.T) {
 	t.Parallel()
 
-	mock := newMock(nil, sourceErr)
+	mock := newMock(nil, errSource)
 
 	addresses, err := wifi.New(mock).GetAddresses()
 
-	require.ErrorIs(t, err, sourceErr)
+	require.ErrorIs(t, err, errSource)
 	require.Nil(t, addresses)
 	require.Equal(t, 1, mock.calls)
 }
@@ -106,11 +107,11 @@ func TestGetNamesEmpty(t *testing.T) {
 func TestGetNamesInterfacesError(t *testing.T) {
 	t.Parallel()
 
-	mock := newMock(nil, sourceErr)
+	mock := newMock(nil, errSource)
 
 	names, err := wifi.New(mock).GetNames()
 
-	require.ErrorIs(t, err, sourceErr)
+	require.ErrorIs(t, err, errSource)
 	require.Nil(t, names)
 	require.Equal(t, 1, mock.calls)
 }
