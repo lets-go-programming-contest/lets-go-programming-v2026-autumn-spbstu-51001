@@ -3,12 +3,15 @@ package wifi_test
 import (
 	"errors"
 	"net"
-	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/SmirnovaMarya/task-6/internal/wifi"
 	mdwifi "github.com/mdlayher/wifi"
 )
+
+var sourceErr = errors.New("interfaces unavailable")
 
 type mockWiFi struct {
 	interfaces []*mdwifi.Interface
@@ -21,106 +24,93 @@ func (mock *mockWiFi) Interfaces() ([]*mdwifi.Interface, error) {
 	return mock.interfaces, mock.err
 }
 
+func newMock(interfaces []*mdwifi.Interface, err error) *mockWiFi {
+	return &mockWiFi{
+		interfaces: interfaces,
+		err:        err,
+	}
+}
+
 func TestGetAddresses(t *testing.T) {
+	t.Parallel()
+
 	first, err := net.ParseMAC("00:11:22:33:44:55")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
+
 	second, err := net.ParseMAC("aa:bb:cc:dd:ee:ff")
-	if err != nil {
-		t.Fatal(err)
-	}
-	sourceErr := errors.New("interfaces unavailable")
+	require.NoError(t, err)
 
-	testCases := []struct {
-		name       string
-		interfaces []*mdwifi.Interface
-		err        error
-		want       []net.HardwareAddr
-		wantErr    error
-	}{
-		{
-			name: "returns addresses",
-			interfaces: []*mdwifi.Interface{
-				{HardwareAddr: first},
-				{HardwareAddr: second},
-			},
-			want: []net.HardwareAddr{first, second},
-		},
-		{
-			name: "returns no addresses",
-			want: []net.HardwareAddr{},
-		},
-		{
-			name:    "interfaces error",
-			err:     sourceErr,
-			wantErr: sourceErr,
-		},
-	}
+	mock := newMock([]*mdwifi.Interface{
+		{HardwareAddr: first},
+		{HardwareAddr: second},
+	}, nil)
 
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			mock := &mockWiFi{interfaces: tc.interfaces, err: tc.err}
-			got, gotErr := wifi.New(mock).GetAddresses()
-			assertResult(t, got, gotErr, tc.want, tc.wantErr)
-			if mock.calls != 1 {
-				t.Errorf("expected Interfaces to be called once, got %d calls", mock.calls)
-			}
-		})
-	}
+	addresses, err := wifi.New(mock).GetAddresses()
+
+	require.NoError(t, err)
+	require.Equal(t, []net.HardwareAddr{first, second}, addresses)
+	require.Equal(t, 1, mock.calls)
+}
+
+func TestGetAddressesEmpty(t *testing.T) {
+	t.Parallel()
+
+	mock := newMock(nil, nil)
+
+	addresses, err := wifi.New(mock).GetAddresses()
+
+	require.NoError(t, err)
+	require.Empty(t, addresses)
+	require.Equal(t, 1, mock.calls)
+}
+
+func TestGetAddressesInterfacesError(t *testing.T) {
+	t.Parallel()
+
+	mock := newMock(nil, sourceErr)
+
+	addresses, err := wifi.New(mock).GetAddresses()
+
+	require.ErrorIs(t, err, sourceErr)
+	require.Nil(t, addresses)
+	require.Equal(t, 1, mock.calls)
 }
 
 func TestGetNames(t *testing.T) {
-	sourceErr := errors.New("interfaces unavailable")
+	t.Parallel()
 
-	testCases := []struct {
-		name       string
-		interfaces []*mdwifi.Interface
-		err        error
-		want       []string
-		wantErr    error
-	}{
-		{
-			name: "returns names",
-			interfaces: []*mdwifi.Interface{
-				{Name: "wlan0"},
-				{Name: "wlan1"},
-			},
-			want: []string{"wlan0", "wlan1"},
-		},
-		{
-			name: "returns no names",
-			want: []string{},
-		},
-		{
-			name:    "interfaces error",
-			err:     sourceErr,
-			wantErr: sourceErr,
-		},
-	}
+	mock := newMock([]*mdwifi.Interface{
+		{Name: "wlan0"},
+		{Name: "wlan1"},
+	}, nil)
 
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			mock := &mockWiFi{interfaces: tc.interfaces, err: tc.err}
-			got, gotErr := wifi.New(mock).GetNames()
-			assertResult(t, got, gotErr, tc.want, tc.wantErr)
-			if mock.calls != 1 {
-				t.Errorf("expected Interfaces to be called once, got %d calls", mock.calls)
-			}
-		})
-	}
+	names, err := wifi.New(mock).GetNames()
+
+	require.NoError(t, err)
+	require.Equal(t, []string{"wlan0", "wlan1"}, names)
+	require.Equal(t, 1, mock.calls)
 }
 
-func assertResult[T any](t *testing.T, got T, gotErr error, want T, wantErr error) {
-	t.Helper()
-	if wantErr == nil {
-		if gotErr != nil {
-			t.Fatalf("unexpected error: %v", gotErr)
-		}
-	} else if !errors.Is(gotErr, wantErr) {
-		t.Fatalf("expected error %v, got %v", wantErr, gotErr)
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("expected %#v, got %#v", want, got)
-	}
+func TestGetNamesEmpty(t *testing.T) {
+	t.Parallel()
+
+	mock := newMock(nil, nil)
+
+	names, err := wifi.New(mock).GetNames()
+
+	require.NoError(t, err)
+	require.Empty(t, names)
+	require.Equal(t, 1, mock.calls)
+}
+
+func TestGetNamesInterfacesError(t *testing.T) {
+	t.Parallel()
+
+	mock := newMock(nil, sourceErr)
+
+	names, err := wifi.New(mock).GetNames()
+
+	require.ErrorIs(t, err, sourceErr)
+	require.Nil(t, names)
+	require.Equal(t, 1, mock.calls)
 }
