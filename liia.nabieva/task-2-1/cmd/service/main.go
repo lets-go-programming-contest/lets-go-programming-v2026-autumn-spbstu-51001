@@ -22,7 +22,6 @@ func main() {
 		low, high := minTemperature, maxTemperature
 
 		for range employeeCount {
-
 			var (
 				sign        string
 				temperature int
@@ -35,9 +34,11 @@ func main() {
 			if sign == ">=" && temperature > low {
 				low = temperature
 			}
+
 			if sign == "<=" && temperature < high {
 				high = temperature
 			}
+
 			if low > high {
 				fmt.Println(-1)
 			} else {
