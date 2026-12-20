@@ -3,15 +3,17 @@ package main
 import "fmt"
 
 func main() {
-	const minTemperature = 15
-	const maxTemperature = 30
+	const (
+		minTemperature = 15
+		maxTemperature = 30
+	)
 
 	var departmentCount int
 	if _, err := fmt.Scan(&departmentCount); err != nil {
 		return
 	}
 
-	for department := 0; department < departmentCount; department++ {
+	for range departmentCount {
 		var employeeCount int
 		if _, err := fmt.Scan(&employeeCount); err != nil {
 			return
@@ -19,10 +21,12 @@ func main() {
 
 		low, high := minTemperature, maxTemperature
 
-		for employee := 0; employee < employeeCount; employee++ {
+		for range employeeCount {
 
-			var sign string
-			var temperature int
+			var (
+				sign        string
+				temperature int
+			)
 
 			if _, err := fmt.Scan(&sign, &temperature); err != nil {
 				return
