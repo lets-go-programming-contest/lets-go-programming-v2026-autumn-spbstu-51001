@@ -79,7 +79,6 @@ func readCurrencies(path string) []currency {
 	result := make([]currency, 0, len(rates.Currencies))
 
 	for _, item := range rates.Currencies {
-
 		valueText := strings.ReplaceAll(strings.TrimSpace(item.Value), ",", ".")
 
 		value, err := strconv.ParseFloat(valueText, 64)
