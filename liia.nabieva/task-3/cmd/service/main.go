@@ -79,9 +79,6 @@ func readCurrencies(path string) []currency {
 	result := make([]currency, 0, len(rates.Currencies))
 
 	for _, item := range rates.Currencies {
-		if item.NumCode <= 0 || item.CharCode == "" {
-			panic("missing or invalid currency code")
-		}
 
 		valueText := strings.ReplaceAll(strings.TrimSpace(item.Value), ",", ".")
 
