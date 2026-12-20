@@ -16,7 +16,7 @@ func main() {
 		fmt.Println("Invalid second operand")
 		return
 	}
-	_, err = fmt.Scanf("%d\n", &operation)
+	_, err = fmt.Scanf("%s\n", &operation)
 	if err != nil {
 		fmt.Println("Invalid operation")
 		return
