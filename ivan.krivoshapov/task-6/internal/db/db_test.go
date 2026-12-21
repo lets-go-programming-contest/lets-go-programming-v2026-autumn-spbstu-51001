@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -8,6 +9,8 @@ import (
 
 	"github.com/ahahhaha67/lets-go-programming-v2026-autumn-spbstu-51001/ivan.krivoshapov/task-6/internal/db"
 )
+
+var errQuery = errors.New("query failed")
 
 func TestDBService(t *testing.T) {
 	t.Parallel()
@@ -36,7 +39,7 @@ func TestDBService(t *testing.T) {
 		t.Run(test.name+"/rows", func(t *testing.T) {
 			t.Parallel()
 
-			service := newService(t, test.query, mockRows(test.names))
+			service := newService(t, test.query, mockRows(test.names), nil)
 			names, err := test.getNames(service)
 
 			require.NoError(t, err)
@@ -46,10 +49,20 @@ func TestDBService(t *testing.T) {
 		t.Run(test.name+"/empty", func(t *testing.T) {
 			t.Parallel()
 
-			service := newService(t, test.query, mockRows(nil))
+			service := newService(t, test.query, mockRows(nil), nil)
 			names, err := test.getNames(service)
 
 			require.NoError(t, err)
+			require.Nil(t, names)
+		})
+
+		t.Run(test.name+"/query_error", func(t *testing.T) {
+			t.Parallel()
+
+			service := newService(t, test.query, nil, errQuery)
+			names, err := test.getNames(service)
+
+			require.ErrorIs(t, err, errQuery)
 			require.Nil(t, names)
 		})
 	}
@@ -64,13 +77,19 @@ func mockRows(names []string) *sqlmock.Rows {
 	return rows
 }
 
-func newService(t *testing.T, query string, rows *sqlmock.Rows) db.DBService {
+func newService(t *testing.T, query string, rows *sqlmock.Rows, queryErr error) db.DBService {
 	t.Helper()
 
 	mockDB, mock, err := sqlmock.New()
 	require.NoError(t, err)
 
-	mock.ExpectQuery(query).WillReturnRows(rows).RowsWillBeClosed()
+	expected := mock.ExpectQuery(query)
+	if queryErr != nil {
+		expected.WillReturnError(queryErr)
+	} else {
+		expected.WillReturnRows(rows).RowsWillBeClosed()
+	}
+
 	mock.ExpectClose()
 
 	t.Cleanup(func() {
