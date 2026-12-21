@@ -26,25 +26,29 @@ func TestWiFiService(t *testing.T) {
 		name       string
 		interfaces []*wifi.Interface
 		addresses  []net.HardwareAddr
+		names      []string
 		err        error
 	}{
 		{
 			name: "ordered_with_duplicates",
 			interfaces: []*wifi.Interface{
-				{HardwareAddr: first},
-				{HardwareAddr: second},
-				{HardwareAddr: first},
+				{Name: "wlan1", HardwareAddr: first},
+				{Name: "wlan0", HardwareAddr: second},
+				{Name: "wlan0", HardwareAddr: second},
 			},
-			addresses: []net.HardwareAddr{first, second, first},
+			addresses: []net.HardwareAddr{first, second, second},
+			names:     []string{"wlan1", "wlan0", "wlan0"},
 		},
 		{
 			name:       "missing_fields",
 			interfaces: []*wifi.Interface{{}},
 			addresses:  []net.HardwareAddr{nil},
+			names:      []string{""},
 		},
 		{
 			name:      "empty",
 			addresses: []net.HardwareAddr{},
+			names:     []string{},
 		},
 		{
 			name: "interfaces_error",
@@ -68,6 +72,23 @@ func TestWiFiService(t *testing.T) {
 
 			require.NoError(t, err)
 			require.Equal(t, test.addresses, addresses)
+		})
+
+		t.Run("GetNames/"+test.name, func(t *testing.T) {
+			t.Parallel()
+
+			service := newService(t, test.interfaces, test.err)
+			names, err := service.GetNames()
+
+			if test.err != nil {
+				require.ErrorIs(t, err, test.err)
+				require.Nil(t, names)
+
+				return
+			}
+
+			require.NoError(t, err)
+			require.Equal(t, test.names, names)
 		})
 	}
 }
