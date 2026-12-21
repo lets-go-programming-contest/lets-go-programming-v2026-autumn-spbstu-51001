@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -39,6 +40,39 @@ func testNames(t *testing.T, get func(db.DBService) ([]string, error), query str
 
 		names, err := get(service)
 		require.NoError(t, err)
+		require.Nil(t, names)
+	})
+
+	t.Run("query fails", func(t *testing.T) {
+		service, expected := setupQuery(t, query)
+		cause := errors.New("connection lost")
+		expected.WillReturnError(cause)
+
+		names, err := get(service)
+		require.ErrorIs(t, err, cause)
+		require.ErrorContains(t, err, "db query")
+		require.Nil(t, names)
+	})
+
+	t.Run("null name discards previous rows", func(t *testing.T) {
+		service, expected := setupQuery(t, query)
+		rows := sqlmock.NewRows([]string{"name"}).AddRow("Anna").AddRow(nil).AddRow("Max")
+		expected.WillReturnRows(rows).RowsWillBeClosed()
+
+		names, err := get(service)
+		require.ErrorContains(t, err, "rows scanning")
+		require.Nil(t, names)
+	})
+
+	t.Run("iteration error discards previous rows", func(t *testing.T) {
+		service, expected := setupQuery(t, query)
+		cause := errors.New("read interrupted")
+		rows := sqlmock.NewRows([]string{"name"}).AddRow("Anna").AddRow("Max").RowError(1, cause)
+		expected.WillReturnRows(rows).RowsWillBeClosed()
+
+		names, err := get(service)
+		require.ErrorIs(t, err, cause)
+		require.ErrorContains(t, err, "rows error")
 		require.Nil(t, names)
 	})
 }
