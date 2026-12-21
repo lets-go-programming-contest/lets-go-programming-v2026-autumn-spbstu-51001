@@ -1,0 +1,82 @@
+package db_test
+
+import (
+	"testing"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/require"
+
+	"github.com/ahahhaha67/lets-go-programming-v2026-autumn-spbstu-51001/ivan.krivoshapov/task-6/internal/db"
+)
+
+func TestDBService(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		query    string
+		getNames func(db.DBService) ([]string, error)
+		names    []string
+	}{
+		{
+			name:     "GetNames",
+			query:    "SELECT name FROM users",
+			getNames: db.DBService.GetNames,
+			names:    []string{"Ivan", "Anna", "Ivan"},
+		},
+		{
+			name:     "GetUniqueNames",
+			query:    "SELECT DISTINCT name FROM users",
+			getNames: db.DBService.GetUniqueNames,
+			names:    []string{"Ivan", "Anna"},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name+"/rows", func(t *testing.T) {
+			t.Parallel()
+
+			service := newService(t, test.query, mockRows(test.names))
+			names, err := test.getNames(service)
+
+			require.NoError(t, err)
+			require.Equal(t, test.names, names)
+		})
+
+		t.Run(test.name+"/empty", func(t *testing.T) {
+			t.Parallel()
+
+			service := newService(t, test.query, mockRows(nil))
+			names, err := test.getNames(service)
+
+			require.NoError(t, err)
+			require.Nil(t, names)
+		})
+	}
+}
+
+func mockRows(names []string) *sqlmock.Rows {
+	rows := sqlmock.NewRows([]string{"name"})
+	for _, name := range names {
+		rows.AddRow(name)
+	}
+
+	return rows
+}
+
+func newService(t *testing.T, query string, rows *sqlmock.Rows) db.DBService {
+	t.Helper()
+
+	mockDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+
+	mock.ExpectQuery(query).WillReturnRows(rows).RowsWillBeClosed()
+	mock.ExpectClose()
+
+	t.Cleanup(func() {
+		require.NoError(t, mockDB.Close())
+		require.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	return db.New(mockDB)
+}
