@@ -7,6 +7,11 @@ import (
 	"sync"
 )
 
+var (
+	errCannotDecorate = errors.New("can't be decorated")
+	errNoOutputs      = errors.New("no output channels")
+)
+
 func receive(ctx context.Context, input chan string) (string, bool) {
 	if ctx.Err() != nil {
 		return "", false
@@ -43,7 +48,7 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 		}
 
 		if strings.Contains(data, "no decorator") {
-			return errors.New("can't be decorated")
+			return errCannotDecorate
 		}
 
 		if !strings.HasPrefix(data, prefix) {
@@ -58,7 +63,7 @@ func PrefixDecoratorFunc(ctx context.Context, input chan string, output chan str
 
 func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string) error {
 	if len(outputs) == 0 {
-		return errors.New("no output channels")
+		return errNoOutputs
 	}
 
 	next := 0
