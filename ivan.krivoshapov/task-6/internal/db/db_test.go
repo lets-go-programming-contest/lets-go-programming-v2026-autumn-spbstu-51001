@@ -10,7 +10,10 @@ import (
 	"github.com/ahahhaha67/lets-go-programming-v2026-autumn-spbstu-51001/ivan.krivoshapov/task-6/internal/db"
 )
 
-var errQuery = errors.New("query failed")
+var (
+	errQuery = errors.New("query failed")
+	errRow   = errors.New("reading row failed")
+)
 
 func TestDBService(t *testing.T) {
 	t.Parallel()
@@ -63,6 +66,28 @@ func TestDBService(t *testing.T) {
 			names, err := test.getNames(service)
 
 			require.ErrorIs(t, err, errQuery)
+			require.Nil(t, names)
+		})
+
+		t.Run(test.name+"/scan_error", func(t *testing.T) {
+			t.Parallel()
+
+			rows := mockRows([]string{"Ivan"}).AddRow(nil)
+			service := newService(t, test.query, rows, nil)
+			names, err := test.getNames(service)
+
+			require.ErrorContains(t, err, "rows scanning:")
+			require.Nil(t, names)
+		})
+
+		t.Run(test.name+"/row_error", func(t *testing.T) {
+			t.Parallel()
+
+			rows := mockRows(test.names).RowError(1, errRow)
+			service := newService(t, test.query, rows, nil)
+			names, err := test.getNames(service)
+
+			require.ErrorIs(t, err, errRow)
 			require.Nil(t, names)
 		})
 	}
