@@ -11,8 +11,14 @@ import (
 	"github.com/kirilich/task-6/internal/wifi"
 )
 
+var errInterfacesUnavailable = errors.New("interfaces unavailable")
+
 func TestGetAddresses(t *testing.T) {
+	t.Parallel()
+
 	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
 		handle := NewWiFiHandle(t)
 		first := net.HardwareAddr{0x02, 0x00, 0x00, 0x00, 0x00, 0x01}
 		second := net.HardwareAddr{0x02, 0x00, 0x00, 0x00, 0x00, 0x02}
@@ -28,19 +34,24 @@ func TestGetAddresses(t *testing.T) {
 	})
 
 	t.Run("interfaces error", func(t *testing.T) {
+		t.Parallel()
+
 		handle := NewWiFiHandle(t)
-		interfacesErr := errors.New("interfaces unavailable")
-		handle.On("Interfaces").Return(nil, interfacesErr).Once()
+		handle.On("Interfaces").Return(nil, errInterfacesUnavailable).Once()
 
 		addresses, err := wifi.New(handle).GetAddresses()
-		require.ErrorIs(t, err, interfacesErr)
+		require.ErrorIs(t, err, errInterfacesUnavailable)
 		require.ErrorContains(t, err, "getting interfaces:")
 		require.Nil(t, addresses)
 	})
 }
 
 func TestGetNames(t *testing.T) {
+	t.Parallel()
+
 	t.Run("success", func(t *testing.T) {
+		t.Parallel()
+
 		handle := NewWiFiHandle(t)
 		handle.On("Interfaces").Return([]*wifilib.Interface{
 			{Name: "wlan0"},
@@ -53,12 +64,13 @@ func TestGetNames(t *testing.T) {
 	})
 
 	t.Run("interfaces error", func(t *testing.T) {
+		t.Parallel()
+
 		handle := NewWiFiHandle(t)
-		interfacesErr := errors.New("interfaces unavailable")
-		handle.On("Interfaces").Return(nil, interfacesErr).Once()
+		handle.On("Interfaces").Return(nil, errInterfacesUnavailable).Once()
 
 		names, err := wifi.New(handle).GetNames()
-		require.ErrorIs(t, err, interfacesErr)
+		require.ErrorIs(t, err, errInterfacesUnavailable)
 		require.ErrorContains(t, err, "getting interfaces:")
 		require.Nil(t, names)
 	})
