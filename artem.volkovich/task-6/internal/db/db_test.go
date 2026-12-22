@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
@@ -8,6 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+
+var testErr = errors.New("test error")
 func TestDBService(t *testing.T) {
 	t.Parallel()
 
@@ -34,7 +37,8 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 	}{
 		{
 			name: "default data",
-			rows: sqlmock.NewRows([]string{"name"}).AddRow("Ivan").AddRow("Egor").AddRow("Ivan"),
+			rows: sqlmock.NewRows([]string{"name"}).AddRow("Ivan").AddRow("Egor"),
+			want: []string{"Ivan", "Egor"},
 		},
 		{
 			name: "empty db",
@@ -47,6 +51,8 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 		},
 		{
 			name: "query error",
+			queryErr: testErr,
+			wantErr: "db query",
 		},
 	}
 
@@ -62,7 +68,7 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 				require.NoError(t, mock.ExpectationsWereMet())
 			})
 
-			expectedQuery := mock.ExpectQuery(query).WillReturnRows(test.rows)
+			expectedQuery := mock.ExpectQuery(query)
 			if test.queryErr == nil {
 				expectedQuery.WillReturnRows(test.rows)
 			} else {
@@ -73,12 +79,12 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 
 			if test.wantErr != "" {
 				require.ErrorContains(t, err, test.wantErr)
-				return
+				if test.queryErr != nil {
+					require.ErrorIs(t, err, test.queryErr)
 			}
-			if test.queryErr != nil {
-				require.ErrorIs(t, err, test.queryErr)
-				return
-			}
+			require.Nil(t, got)
+			return
+		}
 
 			require.NoError(t, err)
 			require.Equal(t, test.want, got)
