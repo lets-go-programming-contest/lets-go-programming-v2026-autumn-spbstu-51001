@@ -13,8 +13,8 @@ import (
 var errTest = errors.New("test error")
 
 func testOneInterface() []*wifi.Interface {
-	var MAC  = net.HardwareAddr{0x55, 0x33, 0xa4, 0xb7, 0xa3, 0xf3}
-	
+	MAC := net.HardwareAddr{0x55, 0x33, 0xa4, 0xb7, 0xa3, 0xf3}
+
 	return []*wifi.Interface{
 		{Name: "wlan0", HardwareAddr: MAC},
 	}
@@ -34,12 +34,12 @@ func testFewInterfaces() []*wifi.Interface {
 
 func TestGetAddress(t *testing.T) {
 	t.Parallel()
-	
+
 	var (
 		MAC  = net.HardwareAddr{0x55, 0x33, 0xa4, 0xb7, 0xa3, 0xf3}
 		MAC2 = net.HardwareAddr{0xaa, 0x11, 0xbb, 0x22, 0xcc, 0x33}
 	)
-	
+
 	tests := []struct {
 		name       string
 		interfaces []*wifi.Interface
@@ -118,7 +118,7 @@ func TestGetNames(t *testing.T) {
 			if test.err != nil {
 				require.ErrorIs(t, err, test.err)
 				require.ErrorContains(t, err, "getting interfaces")
-			
+
 				return
 			}
 
