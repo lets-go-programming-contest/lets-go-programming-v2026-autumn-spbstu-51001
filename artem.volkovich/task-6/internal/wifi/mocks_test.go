@@ -2,7 +2,7 @@
 // github.com/vektra/mockery
 // template: testify
 
-package wifi
+package wifi_test
 
 import (
 	"github.com/mdlayher/wifi"
