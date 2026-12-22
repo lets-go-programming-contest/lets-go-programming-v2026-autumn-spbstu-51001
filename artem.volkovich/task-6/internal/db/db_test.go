@@ -31,7 +31,6 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 		name string
 		rows *sqlmock.Rows
 		want []string
-
 		queryErr error
 		wantErr  string
 	}{
@@ -63,9 +62,10 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
 			
+			t.Parallel()
 			conn, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
+			
 			require.NoError(t, err)
 
 			t.Cleanup(func() {
@@ -90,7 +90,9 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 				if test.queryErr != nil {
 					require.ErrorIs(t, err, test.queryErr)
 				}
+				
 				require.Nil(t, got)
+				
 				return
 			}
 
