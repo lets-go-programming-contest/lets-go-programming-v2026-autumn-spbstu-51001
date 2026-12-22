@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+var errTest = errors.New("test error")
 
-var testErr = errors.New("test error")
 func TestDBService(t *testing.T) {
 	t.Parallel()
 
@@ -50,13 +50,13 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 			wantErr: "rows scanning",
 		},
 		{
-			name: "query error",
-			queryErr: testErr,
-			wantErr: "db query",
+			name:     "query error",
+			queryErr: errTest,
+			wantErr:  "db query",
 		},
 		{
-			name: "row error",
-			rows: sqlmock.NewRows([]string{"name"}).AddRow("Ivan").AddRow("Egor").RowError(1, testErr),
+			name:    "row error",
+			rows:    sqlmock.NewRows([]string{"name"}).AddRow("Ivan").AddRow("Egor").RowError(1, errTest),
 			wantErr: "rows error",
 		},
 	}
@@ -64,6 +64,7 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
+			
 			conn, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
 			require.NoError(t, err)
 
@@ -85,12 +86,13 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 
 			if test.wantErr != "" {
 				require.ErrorContains(t, err, test.wantErr)
+				
 				if test.queryErr != nil {
 					require.ErrorIs(t, err, test.queryErr)
+				}
+				require.Nil(t, got)
+				return
 			}
-			require.Nil(t, got)
-			return
-		}
 
 			require.NoError(t, err)
 			require.Equal(t, test.want, got)

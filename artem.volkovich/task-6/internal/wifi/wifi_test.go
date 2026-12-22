@@ -10,17 +10,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+var (
+	MAC  = net.HardwareAddr{0x55, 0x33, 0xa4, 0xb7, 0xa3, 0xf3}
+	MAC2 = net.HardwareAddr{0xaa, 0x11, 0xbb, 0x22, 0xcc, 0x33}
+)
 
-var MAC = net.HardwareAddr{0x55, 0x33, 0xa4, 0xb7, 0xa3, 0xf3}
-var MAC2 = net.HardwareAddr{0xaa, 0x11, 0xbb, 0x22, 0xcc, 0x33}
+var errTest = errors.New("test error")
 
-var testErr = errors.New("test error")
-
-func  testOneInterface() []*wifi.Interface  {
+func testOneInterface() []*wifi.Interface {
 	return []*wifi.Interface{
 		{Name: "wlan0", HardwareAddr: MAC},
 	}
 }
+
 func testFewInterfaces() []*wifi.Interface {
 	return []*wifi.Interface{
 		{Name: "wlan0", HardwareAddr: MAC},
@@ -30,25 +32,26 @@ func testFewInterfaces() []*wifi.Interface {
 
 func TestGetAddress(t *testing.T) {
 	t.Parallel()
+	
 	tests := []struct {
-		name string
+		name       string
 		interfaces []*wifi.Interface
-		want []net.HardwareAddr
-		err error
+		want       []net.HardwareAddr
+		err        error
 	}{{
-		name: "one interface",
+		name:       "one interface",
 		interfaces: testOneInterface(),
-		want: []net.HardwareAddr{MAC},
+		want:       []net.HardwareAddr{MAC},
 	}, {
-		name: "few interfaces",
+		name:       "few interfaces",
 		interfaces: testFewInterfaces(),
-		want: []net.HardwareAddr{MAC, MAC2},
+		want:       []net.HardwareAddr{MAC, MAC2},
 	}, {
 		name: "no interfaces",
 		want: []net.HardwareAddr{},
 	}, {
 		name: "interfaces err",
-		err: testErr,
+		err:  errTest,
 	}}
 
 	for _, test := range tests {
@@ -62,7 +65,7 @@ func TestGetAddress(t *testing.T) {
 			if test.err != nil {
 				require.ErrorIs(t, err, test.err)
 				require.ErrorContains(t, err, "getting interfaces")
-				
+
 				return
 			}
 
@@ -75,31 +78,31 @@ func TestGetAddress(t *testing.T) {
 func TestGetNames(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name string
+		name       string
 		interfaces []*wifi.Interface
-		err error
-		want []string
-	} {{
-		name: "one interface",
+		err        error
+		want       []string
+	}{{
+		name:       "one interface",
 		interfaces: testOneInterface(),
-		want: []string{"wlan0"},
+		want:       []string{"wlan0"},
 	}, {
-		name: "few interfaces",
+		name:       "few interfaces",
 		interfaces: testFewInterfaces(),
-		want: []string{"wlan0", "wlan1"},
+		want:       []string{"wlan0", "wlan1"},
 	}, {
 		name: "interface err",
-		err: testErr,
+		err:  errTest,
 	}, {
 		name: "no interfaces",
 		want: []string{},
 	}}
 
 	for _, test := range tests {
-		t.Run(test.name, func (t *testing.T) {
+		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			handle  := NewMockWiFiHandle(t)
+			handle := NewMockWiFiHandle(t)
 			handle.EXPECT().Interfaces().Return(test.interfaces, test.err).Once()
 
 			got, err := wifiService.New(handle).GetNames()
@@ -112,7 +115,6 @@ func TestGetNames(t *testing.T) {
 
 			require.NoError(t, err)
 			require.Equal(t, test.want, got)
-
 		})
 	}
 }
