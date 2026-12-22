@@ -54,6 +54,11 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 			queryErr: testErr,
 			wantErr: "db query",
 		},
+		{
+			name: "row error",
+			rows: sqlmock.NewRows([]string{"name"}).AddRow("Ivan").AddRow("Egor").RowError(1, testErr),
+			wantErr: "rows error",
+		},
 	}
 
 	for _, test := range tests {
@@ -69,6 +74,7 @@ func checkNames(t *testing.T, query string, testFunc func(db.DBService) ([]strin
 			})
 
 			expectedQuery := mock.ExpectQuery(query)
+
 			if test.queryErr == nil {
 				expectedQuery.WillReturnRows(test.rows)
 			} else {
