@@ -129,3 +129,10 @@ func TestGetNames(t *testing.T) {
 	runQueryCases(t, "SELECT name FROM users", db.DBService.GetNames,
 		commonCases([]string{"Alice", "Bob", "Alice"}))
 }
+
+func TestGetUniqueNames(t *testing.T) {
+	t.Parallel()
+
+	runQueryCases(t, "SELECT DISTINCT name FROM users", db.DBService.GetUniqueNames,
+		commonCases([]string{"Alice", "Bob"}))
+}
