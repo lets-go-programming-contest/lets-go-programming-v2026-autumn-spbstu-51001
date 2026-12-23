@@ -53,6 +53,34 @@ func TestGetNames(t *testing.T) {
 	}
 }
 
+func TestGetUniqueNames(t *testing.T) {
+	mockDB, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatalf("an error '%s' was not expected when opening a stub database connection", err)
+	}
+	defer mockDB.Close()
+
+	dbService := db.New(mockDB)
+
+	for i, row := range testTable {
+		mock.ExpectQuery("SELECT DISTINCT name FROM users").
+			WillReturnRows(mockDBRows(row.names)).
+			WillReturnError(row.errExpected)
+
+		names, err := dbService.GetUniqueNames()
+
+		if row.errExpected != nil {
+			require.ErrorIs(t, err, row.errExpected, "row: %d", i)
+			require.Nil(t, names, "row: %d", i)
+
+			continue
+		}
+
+		require.NoError(t, err, "row: %d", i)
+		require.Equal(t, row.names, names, "row: %d", i)
+	}
+}
+
 func mockDBRows(names []string) *sqlmock.Rows {
 	rows := sqlmock.NewRows([]string{"name"})
 	for _, name := range names {
