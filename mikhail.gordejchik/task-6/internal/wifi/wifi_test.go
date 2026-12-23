@@ -16,12 +16,14 @@ import (
 
 type rowTestSysInfo struct {
 	addrs       []string
+	names       []string
 	errExpected error
 }
 
 var testTable = []rowTestSysInfo{
 	{
 		addrs: []string{"00:11:22:33:44:55", "aa:bb:cc:dd:ee:ff"},
+		names: []string{"eth1", "eth2"},
 	},
 	{
 		addrs:       nil,
@@ -47,6 +49,27 @@ func TestGetAddresses(t *testing.T) {
 
 		require.NoError(t, err, "row: %d", i)
 		require.Equal(t, parseMACs(row.addrs), actualAddrs, "row: %d", i)
+	}
+}
+
+func TestGetNames(t *testing.T) {
+	for i, row := range testTable {
+		mockWifi := NewWiFiHandle(t)
+		wifiService := myWifi.New(mockWifi)
+
+		mockWifi.On("Interfaces").Return(mockIfaces(row.addrs), row.errExpected)
+
+		actualNames, err := wifiService.GetNames()
+
+		if row.errExpected != nil {
+			require.ErrorIs(t, err, row.errExpected, "row: %d", i)
+			require.Nil(t, actualNames, "row: %d", i)
+
+			continue
+		}
+
+		require.NoError(t, err, "row: %d", i)
+		require.Equal(t, row.names, actualNames, "row: %d", i)
 	}
 }
 
