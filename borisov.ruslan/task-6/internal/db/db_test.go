@@ -32,6 +32,7 @@ func testNameQuery(t *testing.T, statement string, readNames func(db.DBService) 
 
 	columns := []string{"name"}
 	rows := sqlmock.NewRows(columns)
+
 	for _, name := range wantNames {
 		rows.AddRow(name)
 	}
