@@ -14,6 +14,8 @@ import (
 
 //go:generate mockery --all --testonly --quiet --outpkg wifi_test --output .
 
+var errInterfaces = errors.New("interfaces error")
+
 type rowTestSysInfo struct {
 	addrs       []string
 	names       []string
@@ -27,7 +29,7 @@ var testTable = []rowTestSysInfo{
 	},
 	{
 		addrs:       nil,
-		errExpected: errors.New("ExpectedError"),
+		errExpected: errInterfaces,
 	},
 }
 

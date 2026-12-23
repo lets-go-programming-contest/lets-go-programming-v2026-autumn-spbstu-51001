@@ -10,6 +10,11 @@ import (
 	"github.com/uncharted-bread/task-6/internal/db"
 )
 
+var (
+	errQuery = errors.New("query error")
+	errRows  = errors.New("rows error")
+)
+
 type rowTestDB struct {
 	rows        *sqlmock.Rows
 	queryErr    error
@@ -19,17 +24,14 @@ type rowTestDB struct {
 }
 
 func testTable() []rowTestDB {
-	queryErr := errors.New("ExpectedError")
-	rowErr := errors.New("RowError")
-
 	return []rowTestDB{
 		{
 			rows:  mockDBRows([]string{"Ivan", "Gena228"}),
 			names: []string{"Ivan", "Gena228"},
 		},
 		{
-			queryErr:    queryErr,
-			errExpected: queryErr,
+			queryErr:    errQuery,
+			errExpected: errQuery,
 			errText:     "db query",
 		},
 		{
@@ -37,8 +39,8 @@ func testTable() []rowTestDB {
 			errText: "rows scanning",
 		},
 		{
-			rows:        mockDBRows([]string{"Ivan"}).RowError(0, rowErr),
-			errExpected: rowErr,
+			rows:        mockDBRows([]string{"Ivan"}).RowError(0, errRows),
+			errExpected: errRows,
 			errText:     "rows error",
 		},
 	}
