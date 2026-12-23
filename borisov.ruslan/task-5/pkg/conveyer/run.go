@@ -2,11 +2,24 @@ package conveyer
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 )
 
 var _ conveyer = (*Conveyer)(nil)
+
+type handlerError struct {
+	cause error
+}
+
+func (err *handlerError) Error() string {
+	return err.cause.Error()
+}
+
+func (err *handlerError) Unwrap() error {
+	return err.cause
+}
 
 func (c *Conveyer) Run(ctx context.Context) error {
 	c.mu.Lock()
@@ -33,7 +46,7 @@ func (c *Conveyer) Run(ctx context.Context) error {
 			defer workers.Done()
 
 			if err := handler(runCtx); err != nil {
-				cancel(err)
+				cancel(&handlerError{cause: err})
 			}
 		}(handler)
 	}
@@ -51,7 +64,13 @@ func (c *Conveyer) Run(ctx context.Context) error {
 		closeChannel(channel)
 	}
 
-	return fmt.Errorf("run conveyer: %w", context.Cause(runCtx))
+	var failure *handlerError
+
+	if errors.As(context.Cause(runCtx), &failure) {
+		return fmt.Errorf("run conveyer: %w", failure.cause)
+	}
+
+	return nil
 }
 
 func closeChannel(channel chan string) {
