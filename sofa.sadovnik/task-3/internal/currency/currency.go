@@ -42,9 +42,9 @@ func (a *Amount) UnmarshalText(text []byte) error {
 }
 
 type Rate struct {
-	Number int     `xml:"NumCode" json:"num_code"`
-	Code   string  `xml:"CharCode" json:"char_code"`
-	Value  *Amount `xml:"Value" json:"value"`
+	Number int     `json:"num_code"  xml:"NumCode"`
+	Code   string  `json:"char_code" xml:"CharCode"`
+	Value  *Amount `json:"value"     xml:"Value"`
 }
 
 func charsetReader(label string, input io.Reader) (io.Reader, error) {
