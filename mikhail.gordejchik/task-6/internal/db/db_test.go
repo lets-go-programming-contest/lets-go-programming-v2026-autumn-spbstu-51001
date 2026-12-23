@@ -84,6 +84,8 @@ func runTests(t *testing.T, query string, get func(db.DBService) ([]string, erro
 
 			names, err := get(db.New(mockDB))
 
+			require.NoError(t, mock.ExpectationsWereMet())
+
 			if row.errText != "" {
 				require.ErrorContains(t, err, row.errText)
 				require.Nil(t, names)
