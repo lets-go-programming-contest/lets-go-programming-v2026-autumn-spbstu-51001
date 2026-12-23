@@ -32,6 +32,11 @@ func testTable() []rowTestDB {
 			names: []string{"Ivan", "Gena228"},
 		},
 		{
+			name:  "no rows",
+			rows:  mockDBRows(nil),
+			names: nil,
+		},
+		{
 			name:        "query error",
 			queryErr:    errQuery,
 			errExpected: errQuery,

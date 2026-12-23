@@ -31,6 +31,11 @@ func testTable() []rowTestSysInfo {
 			names: []string{"eth1", "eth2"},
 		},
 		{
+			name:  "no interfaces",
+			addrs: []string{},
+			names: []string{},
+		},
+		{
 			name:        "interfaces error",
 			addrs:       nil,
 			errExpected: errInterfaces,
