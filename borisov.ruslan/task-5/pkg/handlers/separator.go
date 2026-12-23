@@ -5,20 +5,25 @@ import (
 	"errors"
 )
 
+var errNoOutputs = errors.New("separator has no outputs")
+
 func SeparatorFunc(ctx context.Context, input chan string, outputs []chan string) error {
 	if len(outputs) == 0 {
-		return errors.New("separator has no outputs")
+		return errNoOutputs
 	}
 
 	index := 0
+
 	for {
 		data, ok := receive(ctx, input)
 		if !ok {
-			return ctx.Err()
+			return contextError(ctx)
 		}
+
 		if err := send(ctx, outputs[index], data); err != nil {
 			return err
 		}
+
 		index = (index + 1) % len(outputs)
 	}
 }

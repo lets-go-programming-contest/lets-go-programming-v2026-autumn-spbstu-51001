@@ -1,6 +1,9 @@
 package handlers
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 func receive(ctx context.Context, input <-chan string) (string, bool) {
 	select {
@@ -14,8 +17,16 @@ func receive(ctx context.Context, input <-chan string) (string, bool) {
 func send(ctx context.Context, output chan<- string, data string) error {
 	select {
 	case <-ctx.Done():
-		return ctx.Err()
+		return contextError(ctx)
 	case output <- data:
 		return nil
 	}
+}
+
+func contextError(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("handler context: %w", err)
+	}
+
+	return nil
 }

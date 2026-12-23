@@ -15,6 +15,7 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 		}
 
 		readers.Add(1)
+
 		go func(input chan string) {
 			defer readers.Done()
 
@@ -23,9 +24,11 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 				if !ok {
 					return
 				}
+
 				if strings.Contains(data, "no multiplexer") {
 					continue
 				}
+
 				if send(ctx, output, data) != nil {
 					return
 				}
@@ -34,5 +37,6 @@ func MultiplexerFunc(ctx context.Context, inputs []chan string, output chan stri
 	}
 
 	readers.Wait()
-	return ctx.Err()
+
+	return contextError(ctx)
 }

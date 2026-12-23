@@ -2,9 +2,14 @@ package conveyer
 
 import "context"
 
-func (c *Conveyer) RegisterDecorator(fn func(context.Context, chan string, chan string) error, input string, output string) {
+func (c *Conveyer) RegisterDecorator(
+	fn func(context.Context, chan string, chan string) error,
+	input string,
+	output string,
+) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	if c.started {
 		return
 	}
@@ -16,9 +21,14 @@ func (c *Conveyer) RegisterDecorator(fn func(context.Context, chan string, chan 
 	})
 }
 
-func (c *Conveyer) RegisterMultiplexer(fn func(context.Context, []chan string, chan string) error, inputs []string, output string) {
+func (c *Conveyer) RegisterMultiplexer(
+	fn func(context.Context, []chan string, chan string) error,
+	inputs []string,
+	output string,
+) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	if c.started {
 		return
 	}
@@ -30,9 +40,14 @@ func (c *Conveyer) RegisterMultiplexer(fn func(context.Context, []chan string, c
 	})
 }
 
-func (c *Conveyer) RegisterSeparator(fn func(context.Context, chan string, []chan string) error, input string, outputs []string) {
+func (c *Conveyer) RegisterSeparator(
+	fn func(context.Context, chan string, []chan string) error,
+	input string,
+	outputs []string,
+) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
 	if c.started {
 		return
 	}
@@ -50,13 +65,16 @@ func (c *Conveyer) channel(name string) chan string {
 		channel = make(chan string, c.size)
 		c.channels[name] = channel
 	}
+
 	return channel
 }
 
 func (c *Conveyer) channelsByName(names []string) []chan string {
 	channels := make([]chan string, 0, len(names))
+
 	for _, name := range names {
 		channels = append(channels, c.channel(name))
 	}
+
 	return channels
 }
