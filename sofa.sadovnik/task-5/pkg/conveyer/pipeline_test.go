@@ -11,7 +11,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func startPipeline(ctx context.Context, pipe interface{ Run(ctx context.Context) error }) chan error {
+type runner interface {
+	Run(ctx context.Context) error
+}
+
+func startPipeline(ctx context.Context, pipe runner) chan error {
 	done := make(chan error, 1)
 
 	go func() {
