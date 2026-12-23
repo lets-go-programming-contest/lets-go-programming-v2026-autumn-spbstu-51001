@@ -3,28 +3,51 @@ package db_test
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/RBorisov6/task-6/internal/db"
 )
 
-var errQuery = errors.New("query failed")
+var (
+	errQuery = errors.New("query failed")
+	errRows  = errors.New("reading rows failed")
+)
 
 func TestGetNames(t *testing.T) {
 	t.Parallel()
 
+	testNameQuery(t, "SELECT name FROM users", db.DBService.GetNames, []string{"Olga", "Ivan", "Olga"})
+}
+
+func TestGetUniqueNames(t *testing.T) {
+	t.Parallel()
+
+	testNameQuery(t, "SELECT DISTINCT name FROM users", db.DBService.GetUniqueNames, []string{"Olga", "Ivan"})
+}
+
+func testNameQuery(t *testing.T, statement string, readNames func(db.DBService) ([]string, error), wantNames []string) {
+	t.Helper()
+
 	columns := []string{"name"}
+	rows := sqlmock.NewRows(columns)
+	for _, name := range wantNames {
+		rows.AddRow(name)
+	}
+
 	tests := []struct {
-		name     string
-		rows     *sqlmock.Rows
-		queryErr error
-		want     []string
+		name          string
+		rows          *sqlmock.Rows
+		queryErr      error
+		want          []string
+		wantErr       error
+		wantErrPrefix string
 	}{
 		{
-			name: "names in row order with duplicates",
-			rows: sqlmock.NewRows(columns).AddRow("Olga").AddRow("Ivan").AddRow("Olga"),
-			want: []string{"Olga", "Ivan", "Olga"},
+			name: "names in row order",
+			rows: rows,
+			want: wantNames,
 		},
 		{
 			name: "no rows",
@@ -33,6 +56,17 @@ func TestGetNames(t *testing.T) {
 		{
 			name:     "query error",
 			queryErr: errQuery,
+			wantErr:  errQuery,
+		},
+		{
+			name:          "scan error",
+			rows:          sqlmock.NewRows(columns).AddRow("Olga").AddRow(nil),
+			wantErrPrefix: "rows scanning: ",
+		},
+		{
+			name:    "row iteration error",
+			rows:    sqlmock.NewRows(columns).AddRow("Olga").AddRow("Ivan").RowError(1, errRows),
+			wantErr: errRows,
 		},
 	}
 
@@ -45,7 +79,7 @@ func TestGetNames(t *testing.T) {
 				t.Fatalf("open mock database: %v", err)
 			}
 
-			query := mock.ExpectQuery("SELECT name FROM users")
+			query := mock.ExpectQuery(statement)
 			if test.queryErr != nil {
 				query.WillReturnError(test.queryErr)
 			} else {
@@ -63,13 +97,17 @@ func TestGetNames(t *testing.T) {
 				}
 			})
 
-			names, err := db.New(conn).GetNames()
-			if !errors.Is(err, test.queryErr) {
-				t.Fatalf("GetNames error = %v, want %v", err, test.queryErr)
+			names, err := readNames(db.New(conn))
+			if test.wantErrPrefix != "" {
+				if err == nil || !strings.HasPrefix(err.Error(), test.wantErrPrefix) {
+					t.Fatalf("error = %v, want prefix %q", err, test.wantErrPrefix)
+				}
+			} else if !errors.Is(err, test.wantErr) {
+				t.Fatalf("error = %v, want %v", err, test.wantErr)
 			}
 
 			if !reflect.DeepEqual(names, test.want) {
-				t.Errorf("GetNames names = %#v, want %#v", names, test.want)
+				t.Errorf("names = %#v, want %#v", names, test.want)
 			}
 		})
 	}
