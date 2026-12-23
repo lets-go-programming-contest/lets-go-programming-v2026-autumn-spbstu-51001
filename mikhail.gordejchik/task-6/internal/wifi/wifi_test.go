@@ -93,7 +93,7 @@ func TestGetNames(t *testing.T) {
 }
 
 func mockIfaces(addrs []string) []*wifi.Interface {
-	var interfaces []*wifi.Interface
+	interfaces := make([]*wifi.Interface, 0, len(addrs))
 
 	for i, addrStr := range addrs {
 		hwAddr := parseMAC(addrStr)
@@ -117,7 +117,7 @@ func mockIfaces(addrs []string) []*wifi.Interface {
 }
 
 func parseMACs(macStr []string) []net.HardwareAddr {
-	var addrs []net.HardwareAddr
+	addrs := make([]net.HardwareAddr, 0, len(macStr))
 
 	for _, addr := range macStr {
 		addrs = append(addrs, parseMAC(addr))
