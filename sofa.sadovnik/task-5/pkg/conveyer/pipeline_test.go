@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func startPipeline(ctx context.Context, pipe interface{ Run(context.Context) error }) chan error {
+func startPipeline(ctx context.Context, pipe interface{ Run(ctx context.Context) error }) chan error {
 	done := make(chan error, 1)
 
 	go func() {
@@ -38,6 +38,7 @@ func TestPipelineFullFlow(t *testing.T) {
 	}
 
 	received := make([]string, 0, 3)
+
 	for range 3 {
 		value, err := pipe.Recv("out")
 		require.NoError(t, err)
