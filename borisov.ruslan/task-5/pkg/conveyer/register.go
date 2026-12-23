@@ -3,7 +3,7 @@ package conveyer
 import "context"
 
 func (c *Conveyer) RegisterDecorator(
-	fn func(context.Context, chan string, chan string) error,
+	handler func(context.Context, chan string, chan string) error,
 	input string,
 	output string,
 ) {
@@ -17,12 +17,12 @@ func (c *Conveyer) RegisterDecorator(
 	inputChannel := c.channel(input)
 	outputChannel := c.channel(output)
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, inputChannel, outputChannel)
+		return handler(ctx, inputChannel, outputChannel)
 	})
 }
 
 func (c *Conveyer) RegisterMultiplexer(
-	fn func(context.Context, []chan string, chan string) error,
+	handler func(context.Context, []chan string, chan string) error,
 	inputs []string,
 	output string,
 ) {
@@ -36,12 +36,12 @@ func (c *Conveyer) RegisterMultiplexer(
 	inputChannels := c.channelsByName(inputs)
 	outputChannel := c.channel(output)
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, inputChannels, outputChannel)
+		return handler(ctx, inputChannels, outputChannel)
 	})
 }
 
 func (c *Conveyer) RegisterSeparator(
-	fn func(context.Context, chan string, []chan string) error,
+	handler func(context.Context, chan string, []chan string) error,
 	input string,
 	outputs []string,
 ) {
@@ -55,7 +55,7 @@ func (c *Conveyer) RegisterSeparator(
 	inputChannel := c.channel(input)
 	outputChannels := c.channelsByName(outputs)
 	c.handlers = append(c.handlers, func(ctx context.Context) error {
-		return fn(ctx, inputChannel, outputChannels)
+		return handler(ctx, inputChannel, outputChannels)
 	})
 }
 
