@@ -17,61 +17,78 @@ import (
 var errInterfaces = errors.New("interfaces error")
 
 type rowTestSysInfo struct {
+	name        string
 	addrs       []string
 	names       []string
 	errExpected error
 }
 
-var testTable = []rowTestSysInfo{
-	{
-		addrs: []string{"00:11:22:33:44:55", "aa:bb:cc:dd:ee:ff"},
-		names: []string{"eth1", "eth2"},
-	},
-	{
-		addrs:       nil,
-		errExpected: errInterfaces,
-	},
+func testTable() []rowTestSysInfo {
+	return []rowTestSysInfo{
+		{
+			name:  "two interfaces",
+			addrs: []string{"00:11:22:33:44:55", "aa:bb:cc:dd:ee:ff"},
+			names: []string{"eth1", "eth2"},
+		},
+		{
+			name:        "interfaces error",
+			addrs:       nil,
+			errExpected: errInterfaces,
+		},
+	}
 }
 
 func TestGetAddresses(t *testing.T) {
-	for i, row := range testTable {
-		mockWifi := NewWiFiHandle(t)
-		wifiService := myWifi.New(mockWifi)
+	t.Parallel()
 
-		mockWifi.On("Interfaces").Return(mockIfaces(row.addrs), row.errExpected)
+	for _, row := range testTable() {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
 
-		actualAddrs, err := wifiService.GetAddresses()
+			mockWifi := NewWiFiHandle(t)
+			wifiService := myWifi.New(mockWifi)
 
-		if row.errExpected != nil {
-			require.ErrorIs(t, err, row.errExpected, "row: %d", i)
-			require.Nil(t, actualAddrs, "row: %d", i)
+			mockWifi.On("Interfaces").Return(mockIfaces(row.addrs), row.errExpected)
 
-			continue
-		}
+			actualAddrs, err := wifiService.GetAddresses()
 
-		require.NoError(t, err, "row: %d", i)
-		require.Equal(t, parseMACs(row.addrs), actualAddrs, "row: %d", i)
+			if row.errExpected != nil {
+				require.ErrorIs(t, err, row.errExpected)
+				require.Nil(t, actualAddrs)
+
+				return
+			}
+
+			require.NoError(t, err)
+			require.Equal(t, parseMACs(row.addrs), actualAddrs)
+		})
 	}
 }
 
 func TestGetNames(t *testing.T) {
-	for i, row := range testTable {
-		mockWifi := NewWiFiHandle(t)
-		wifiService := myWifi.New(mockWifi)
+	t.Parallel()
 
-		mockWifi.On("Interfaces").Return(mockIfaces(row.addrs), row.errExpected)
+	for _, row := range testTable() {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
 
-		actualNames, err := wifiService.GetNames()
+			mockWifi := NewWiFiHandle(t)
+			wifiService := myWifi.New(mockWifi)
 
-		if row.errExpected != nil {
-			require.ErrorIs(t, err, row.errExpected, "row: %d", i)
-			require.Nil(t, actualNames, "row: %d", i)
+			mockWifi.On("Interfaces").Return(mockIfaces(row.addrs), row.errExpected)
 
-			continue
-		}
+			actualNames, err := wifiService.GetNames()
 
-		require.NoError(t, err, "row: %d", i)
-		require.Equal(t, row.names, actualNames, "row: %d", i)
+			if row.errExpected != nil {
+				require.ErrorIs(t, err, row.errExpected)
+				require.Nil(t, actualNames)
+
+				return
+			}
+
+			require.NoError(t, err)
+			require.Equal(t, row.names, actualNames)
+		})
 	}
 }
 

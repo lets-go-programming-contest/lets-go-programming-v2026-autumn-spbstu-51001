@@ -16,6 +16,7 @@ var (
 )
 
 type rowTestDB struct {
+	name        string
 	rows        *sqlmock.Rows
 	queryErr    error
 	names       []string
@@ -26,19 +27,23 @@ type rowTestDB struct {
 func testTable() []rowTestDB {
 	return []rowTestDB{
 		{
+			name:  "names",
 			rows:  mockDBRows([]string{"Ivan", "Gena228"}),
 			names: []string{"Ivan", "Gena228"},
 		},
 		{
+			name:        "query error",
 			queryErr:    errQuery,
 			errExpected: errQuery,
 			errText:     "db query",
 		},
 		{
+			name:    "scan error",
 			rows:    sqlmock.NewRows([]string{"name"}).AddRow(nil),
 			errText: "rows scanning",
 		},
 		{
+			name:        "rows error",
 			rows:        mockDBRows([]string{"Ivan"}).RowError(0, errRows),
 			errExpected: errRows,
 			errText:     "rows error",
@@ -47,47 +52,52 @@ func testTable() []rowTestDB {
 }
 
 func TestGetNames(t *testing.T) {
+	t.Parallel()
+
 	runTests(t, "SELECT name FROM users", db.DBService.GetNames)
 }
 
 func TestGetUniqueNames(t *testing.T) {
+	t.Parallel()
+
 	runTests(t, "SELECT DISTINCT name FROM users", db.DBService.GetUniqueNames)
 }
 
 func runTests(t *testing.T, query string, get func(db.DBService) ([]string, error)) {
 	t.Helper()
 
-	mockDB, mock, err := sqlmock.New()
-	if err != nil {
-		t.Fatalf("an error '%s' was not expected when opening a stub database connection", err)
-	}
-	defer mockDB.Close()
+	for _, row := range testTable() {
+		t.Run(row.name, func(t *testing.T) {
+			t.Parallel()
 
-	dbService := db.New(mockDB)
+			mockDB, mock, err := sqlmock.New()
+			require.NoError(t, err)
 
-	for i, row := range testTable() {
-		expected := mock.ExpectQuery(query)
-		if row.queryErr != nil {
-			expected.WillReturnError(row.queryErr)
-		} else {
-			expected.WillReturnRows(row.rows)
-		}
+			defer mockDB.Close()
 
-		names, err := get(dbService)
-
-		if row.errText != "" {
-			require.ErrorContains(t, err, row.errText, "row: %d", i)
-			require.Nil(t, names, "row: %d", i)
-
-			if row.errExpected != nil {
-				require.ErrorIs(t, err, row.errExpected, "row: %d", i)
+			expected := mock.ExpectQuery(query)
+			if row.queryErr != nil {
+				expected.WillReturnError(row.queryErr)
+			} else {
+				expected.WillReturnRows(row.rows)
 			}
 
-			continue
-		}
+			names, err := get(db.New(mockDB))
 
-		require.NoError(t, err, "row: %d", i)
-		require.Equal(t, row.names, names, "row: %d", i)
+			if row.errText != "" {
+				require.ErrorContains(t, err, row.errText)
+				require.Nil(t, names)
+
+				if row.errExpected != nil {
+					require.ErrorIs(t, err, row.errExpected)
+				}
+
+				return
+			}
+
+			require.NoError(t, err)
+			require.Equal(t, row.names, names)
+		})
 	}
 }
 
