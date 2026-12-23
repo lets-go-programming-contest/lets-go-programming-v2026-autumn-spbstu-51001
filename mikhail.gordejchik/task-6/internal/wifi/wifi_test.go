@@ -1,6 +1,7 @@
 package wifi_test
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"testing"
@@ -22,16 +23,27 @@ var testTable = []rowTestSysInfo{
 	{
 		addrs: []string{"00:11:22:33:44:55", "aa:bb:cc:dd:ee:ff"},
 	},
+	{
+		addrs:       nil,
+		errExpected: errors.New("ExpectedError"),
+	},
 }
 
 func TestGetAddresses(t *testing.T) {
-	mockWifi := NewWiFiHandle(t)
-	wifiService := myWifi.New(mockWifi)
-
 	for i, row := range testTable {
+		mockWifi := NewWiFiHandle(t)
+		wifiService := myWifi.New(mockWifi)
+
 		mockWifi.On("Interfaces").Return(mockIfaces(row.addrs), row.errExpected)
 
 		actualAddrs, err := wifiService.GetAddresses()
+
+		if row.errExpected != nil {
+			require.ErrorIs(t, err, row.errExpected, "row: %d", i)
+			require.Nil(t, actualAddrs, "row: %d", i)
+
+			continue
+		}
 
 		require.NoError(t, err, "row: %d", i)
 		require.Equal(t, parseMACs(row.addrs), actualAddrs, "row: %d", i)
